@@ -3,6 +3,8 @@
  * candidate evaluation. No provider writes, position sizing or order API.
  * Candle request sizes are HOURS, not numbers of bars. */
 const CONFIG=Object.freeze({
+ M1:Object.freeze({period:60000,min:110,maxAge:120000,base:4,expand:8,compact:3}),
+ M5:Object.freeze({period:300000,min:110,maxAge:600000,base:16,expand:36,compact:12}),
  M15:Object.freeze({period:900000,min:110,maxAge:16*60000,base:40,expand:72,compact:36}),
  H1:Object.freeze({period:3600000,min:90,maxAge:4*3600000,base:100,expand:168,compact:96})
 });
@@ -16,11 +18,12 @@ function inspectBatch(payload,tf,now){
  const input=Array.isArray(payload?.candles)?payload.candles:[];
  const meta={coverage:typeof payload?.coverage==="string"?payload.coverage.slice(0,40):"unknown",
   truncated:payload?.truncated===true,stop_reason:typeof payload?.stopReason==="string"?payload.stopReason.replace(/[^A-Za-z0-9 _.-]/g,"").slice(0,80):null,
-  received:input.length,closed:0,open_excluded:0,last_closed_age_ms:null,gaps:0};
+  received:input.length,closed:0,open_excluded:0,last_closed_age_ms:null,gaps:0,spread_verified_rows:0};
  let prev=-Infinity;
  const bars=[];
  const fail=reason=>({ok:false,reason,meta,bars:[]});
  if(!Array.isArray(payload?.candles))return fail("MALFORMED_HISTORY");
+ if(payload.timeBasis&&payload.timeBasis!=="utc"&&payload.timeBasis!=="UTC")return fail("NON_UTC_HISTORY");
  if(input.length>10000)return fail("OVERSIZED_HISTORY");
  for(const b of input){
   const t=timestamp(b?.timestamp??b?.time);
@@ -31,7 +34,9 @@ function inspectBatch(payload,tf,now){
   if(![open,high,low,close].every(Number.isFinite)||low<=0||high<Math.max(open,close)||low>Math.min(open,close))return fail("INVALID_OHLC");
   prev=t;
   if(t+cfg.period>now){meta.open_excluded++;continue}
-  bars.push({time:t,open,high,low,close});
+  const spread=typeof b.spread==="number"&&Number.isFinite(b.spread)&&b.spread>0?b.spread:null;
+  if(spread!==null)meta.spread_verified_rows++;
+  bars.push({time:t,open,high,low,close,spread});
  }
  meta.closed=bars.length;
  if(bars.length){meta.last_closed_age_ms=now-bars.at(-1).time-cfg.period;
