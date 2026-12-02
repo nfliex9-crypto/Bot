@@ -15,6 +15,9 @@
     },
     "api/live.js": {
       "maxDuration": 30
+    },
+    "api/adaptive-v3.js": {
+      "maxDuration": 60
     }
   },
   "headers": [
