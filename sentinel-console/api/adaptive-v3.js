@@ -57,7 +57,7 @@ async function handler(req,res){
   const read={candles:(a,s,t,h)=>readOnlyCandles(token,a,s,t,h)};
   if(run==="research"){
    const hours={M1:48,M5:120,M15:168}[tf],warm={M1:4,M5:16,M15:40}[tf];
-   const higherHours=tf==="M15"?336:hours+40;
+   const higherHours=tf==="M15"?336:Math.max(168,hours+40);
    const [raw,rawContext]=await Promise.all([read.candles(id,symbol,tf,hours+warm),read.candles(id,symbol,contextTf,higherHours)]);
    const e=history.inspectBatch(raw,tf,now),h=history.inspectBatch(rawContext,contextTf,now);
    const meta={entry:{ok:e.ok,reason:e.reason,...e.meta},context:{ok:h.ok,reason:h.reason,...h.meta}};
