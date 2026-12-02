@@ -8,6 +8,7 @@ const crypto=require("node:crypto");
 const {provider}=require("./provider.js");
 const c=require("./core.js");
 const weekly=require("./weekly-selector.js");
+const adaptive=require("./adaptive-v3.js");
 function decrypt(cipher,key){
  if(!/^[0-9a-f]{64}$/i.test(key||""))throw Error("CLOUD_ENCRYPTION_KEY_REQUIRED");
  const parts=String(cipher||"").split(".");
@@ -113,6 +114,7 @@ async function recordCycle(sql,record){
 }
 async function runCloudCycle(sql,{now=Date.now(),env=process.env,fetcher=fetch,providerFactory=provider}={}){
  const cycle_id=crypto.randomUUID(),owner=crypto.randomUUID();
+ const historyDeadline=Date.now()+150000;
  const report={cycle_id,account_id:null,account_last4:null,mode:"SHADOW_ONLY",status:"COLLECTING",reason:"",observations:[],orders_sent:0};
  const tables=await sql`SELECT to_regclass('public.sentinel_cloud_trader_cycles') AS cycles,
   to_regclass('public.sentinel_cloud_trader_intents') AS intents,
@@ -203,13 +205,13 @@ async function runCloudCycle(sql,{now=Date.now(),env=process.env,fetcher=fetch,p
    const row={symbol,status:"NO_SIGNAL_OR_UNAVAILABLE",trades_submitted:0};
    report.observations.push(row);
    try{
-    const [rawM,rawH]=await Promise.all([read.candles(a.id,symbol,"M15",40),read.candles(a.id,symbol,"H1",100)]);
-    if(rawM?.truncated===true||rawH?.truncated===true||rawM?.coverage!=="complete"||rawH?.coverage!=="complete"){
-     row.status="HISTORY_NOT_COMPLETE";continue
-    }
-    const m15=c.parseCandles(rawM.candles,"M15",now),h1=c.parseCandles(rawH.candles,"H1",now);
-    // Every cycle inspects live quote + authoritative contract specifications
-    // even without a signal; this exposes broker readiness before the first order.
+    // Keep diagnostic quotes independent from candle coverage. Bound recovery
+    // so the existing lease and submission safeguards are not weakened.
+    if(Date.now()+25000>historyDeadline){row.status="HISTORY_BUDGET_EXHAUSTED";continue}
+    const pendingHistory=Promise.all([
+      adaptive.loadHistory(read,a.id,symbol,"M15",now,{deadline:historyDeadline}),
+      adaptive.loadHistory(read,a.id,symbol,"H1",now,{deadline:historyDeadline})
+    ]);
     let quote=null,specResult=null;
     try{
       [quote,specResult]=await Promise.all([read.quote(a.id,symbol),read.spec(a.id,symbol)]);
@@ -234,6 +236,11 @@ async function runCloudCycle(sql,{now=Date.now(),env=process.env,fetcher=fetch,p
         }catch(e){row.spread_record_error=clean(e.message)}
       }
     }catch(e){row.contract_status="BROKER_CONTRACT_READ_FAILED";row.contract_error=clean(e.message)}
+    const [entryHistory,contextHistory]=await pendingHistory;
+    row.history_diagnostics={M15:{ok:entryHistory.ok,reason:entryHistory.reason,attempts:entryHistory.attempts},H1:{ok:contextHistory.ok,reason:contextHistory.reason,attempts:contextHistory.attempts}};
+    if(!entryHistory.ok||!contextHistory.ok){row.status="HISTORY_NOT_COMPLETE";row.history_failure=[entryHistory.reason,contextHistory.reason];continue}
+    const m15=entryHistory.bars,h1=contextHistory.bars;
+    if(m15.slice(-28).some((b,i,arr)=>i>0&&b.time-arr[i-1].time!==900000)){row.status="RECENT_BAR_GAP";continue}
     // This isolated branch evaluates ONLY owner-PDF-derived setup families.
     // Brokerage writes still require independent DEMO account authorizations.
     // Run idempotent last-completed-week review from verified broker fills.
@@ -247,6 +254,8 @@ async function runCloudCycle(sql,{now=Date.now(),env=process.env,fetcher=fetch,p
       row.status="WEEKLY_STRATEGY_GATE_UNAVAILABLE";
       row.error_code=clean(e?.message||"WEEKLY_REVIEW_FAILED");continue;
     }
+    // Alternative families remain diagnostics only; never used for order selection.
+    row.adaptive_shadow=adaptive.evaluateShadow(c,symbol,entryHistory,contextHistory,now,weeklyScore.policies);
     const signal=c.decide(symbol,m15,h1,now,"source_only",weeklyScore.policies);
     if(!signal){row.status="NO_VALID_CLOSED_BAR_SIGNAL";continue}
     row.signal_hash=c.keyFor(a.id,signal).slice(0,20);
