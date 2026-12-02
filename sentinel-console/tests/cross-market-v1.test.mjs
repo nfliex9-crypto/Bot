@@ -56,7 +56,7 @@ function radarSnapshot(entries,now,universe,chosen){
  const series=new Map();
  for(const x of entries){
   const rr=x.history?.ok===true?hourlyReturns(x.history.bars,now):null;
-  const stats=rr?momentumStats(rr,now):{status:x.history?.reason||"DATA_UNAVAILABLE"};
+  const stats=rr?momentumStats(rr,now):{status:x.history?.ok===true?"INVALID_HOURLY_BARS":x.history?.reason||"DATA_UNAVAILABLE"};
   output.markets.push({symbol:x.symbol,native:x.native,return_samples:rr?.length||0,...stats});
   if(rr&&rr.length>=48&&rr.at(-1).time>=now-2*3600000)series.set(x.symbol,rr);
  }
@@ -109,6 +109,7 @@ async function selftest(){
  const w=await collectRadar(testRead,"test",cat,[],now,now+1000,()=>now);
  ck(calls===3&&w.markets.every(x=>x.status==="BUDGET_EXHAUSTED"),"deadline");
  ck(hourlyReturns([{time:now-3*hour+1,close:1},{time:now-2*hour+1,close:2}],now)===null,"alignment");
+ ck(radarSnapshot([{symbol:"A",native:"A",history:{ok:true,reason:"HISTORY_READY",bars:[]}}],now,[],[]).markets[0].status==="INVALID_HOURLY_BARS","invalid accepted history");
  return n;
 }
 console.log(JSON.stringify({first:await selftest(),second:await selftest()}));
