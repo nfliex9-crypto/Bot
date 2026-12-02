@@ -439,7 +439,7 @@ function radarSnapshot(entries,now,universe,chosen){
  const series=new Map();
  for(const x of entries){
   const rr=x.history?.ok===true?hourlyReturns(x.history.bars,now):null;
-  const stats=rr?momentumStats(rr,now):{status:x.history?.reason||"DATA_UNAVAILABLE"};
+  const stats=rr?momentumStats(rr,now):{status:x.history?.ok===true?"INVALID_HOURLY_BARS":x.history?.reason||"DATA_UNAVAILABLE"};
   output.markets.push({symbol:x.symbol,native:x.native,return_samples:rr?.length||0,...stats});
   if(rr&&rr.length>=48&&rr.at(-1).time>=now-2*3600000)series.set(x.symbol,rr);
  }
