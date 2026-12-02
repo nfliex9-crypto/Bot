@@ -6,6 +6,7 @@ const {provider}=require("../worker/cloud-trader/provider.js");
 const history=require("../worker/cloud-trader/adaptive-v3.js");
 const market=require("../worker/cloud-trader/market-v3.js");
 const core=require("../worker/cloud-trader/core.js");
+const walk=require("../worker/cloud-trader/walk-forward-v3.js");
 const SYMBOLS=new Set(["XAUUSD","BTCUSD","NAS100","EURUSD"]);
 const FRAMES=new Set(["M1","M5","M15"]);
 function reply(res,status,data){
@@ -39,8 +40,8 @@ async function readOnlyCandles(token,account,symbol,tf,hours){
 async function handler(req,res){
  if(req.method!=="GET")return reply(res,405,{ok:false,error:"READ_ONLY"});
  if(!allowed(req,process.env))return reply(res,403,{ok:false,error:"PREVIEW_ONLY"});
- const symbol=req.query?.symbol,tf=req.query?.tf||"M15";
- if(!SYMBOLS.has(symbol)||!FRAMES.has(tf))return reply(res,400,{ok:false,error:"INVALID_SYMBOL_OR_TIMEFRAME"});
+ const symbol=req.query?.symbol,tf=req.query?.tf||"M15",run=req.query?.run||"probe";
+ if(!SYMBOLS.has(symbol)||!FRAMES.has(tf)||!["probe","research"].includes(run))return reply(res,400,{ok:false,error:"INVALID_SYMBOL_OR_TIMEFRAME"});
  try{
   const sql=neon(process.env.DATABASE_URL);
   const [accounts,keys]=await Promise.all([
@@ -54,6 +55,19 @@ async function handler(req,res){
   if(account?.id!==id||account.broker!=="mt5"||account.isDemo!==true||account.status!=="online"||account.account?.accountType!=="demo")return reply(res,409,{ok:false,error:"DEMO_ACCOUNT_NOT_VERIFIED"});
   const now=Date.now(),deadline=now+42000,contextTf=tf==="M15"?"H1":"M15";
   const read={candles:(a,s,t,h)=>readOnlyCandles(token,a,s,t,h)};
+  if(run==="research"){
+   const hours={M1:48,M5:120,M15:168}[tf],warm={M1:4,M5:16,M15:40}[tf];
+   const higherHours=tf==="M15"?336:hours+40;
+   const [raw,rawContext]=await Promise.all([read.candles(id,symbol,tf,hours+warm),read.candles(id,symbol,contextTf,higherHours)]);
+   const e=history.inspectBatch(raw,tf,now),h=history.inspectBatch(rawContext,contextTf,now);
+   const meta={entry:{ok:e.ok,reason:e.reason,...e.meta},context:{ok:h.ok,reason:h.reason,...h.meta}};
+   if(!e.ok||!h.ok)return reply(res,200,{ok:true,symbol,tf,run,as_of:new Date(now).toISOString(),status:"DATA_BLOCKED",...meta,promotion:"RESEARCH_ONLY"});
+   const end=Math.floor(now/market.TF[tf])*market.TF[tf],start=end-hours*3600000;
+   if(e.bars[0].time>start-warm*3600000+market.TF[tf]*2||h.bars[0].time>start-market.TF[contextTf]*60)
+    return reply(res,200,{ok:true,symbol,tf,run,status:"REQUESTED_WINDOW_NOT_COVERED",...meta,requested_start:new Date(start).toISOString(),available_start:new Date(e.bars[0].time).toISOString(),promotion:"RESEARCH_ONLY"});
+   const result=walk.evaluate(e.bars,h.bars,[],{tf,contextTf,start,end});
+   return reply(res,200,{ok:true,symbol,tf,run,status:"RESEARCH_COMPLETE",...meta,result,promotion:"RESEARCH_ONLY",elapsed_ms:Date.now()-now});
+  }
   const [entry,context,quote]=await Promise.all([
    history.loadHistory(read,id,symbol,tf,now,{deadline}),
    history.loadHistory(read,id,symbol,contextTf,now,{deadline}),
