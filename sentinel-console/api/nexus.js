@@ -2,7 +2,7 @@
 const {neon}=require("@neondatabase/serverless");
 const SYMBOLS=new Set("XAUUSD BTCUSD NAS100 EURUSD XAGUSD US500 US30 GER40 UK100 USOIL UKOIL USDJPY GBPUSD AUDUSD USDCAD USDCHF EURGBP ETHUSD SOLUSD DXY".split(" "));
 const clean=(x,n=120)=>typeof x==="string"?x.replace(/[\u0000-\u001f\u007f-\u009f\u061c\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g," ").slice(0,n):null;
-const num=x=>x===null||x===undefined||x===""?null:Number.isFinite(Number(x))?Number(x):null;
+const num=x=>typeof x==="number"&&Number.isFinite(x)?x:typeof x==="string"&&/^-?\d+(?:\.\d+)?(?:e[+-]?\d+)?$/i.test(x)&&Number.isFinite(Number(x))?Number(x):null;
 const stamp=x=>Number.isFinite(Date.parse(x))?new Date(x).toISOString():null;
 const metric=x=>({trades:num(x?.trades),expectancy_r:num(x?.expectancy_r),drawdown_r:num(x?.drawdown_r)});
 function candidate(x){
@@ -30,8 +30,8 @@ async function handler(req,res){
  const [rows,counts,shadow,history,papers,bars,learn]=await Promise.all([
  sql`SELECT candidate_id,symbol,timeframe,family,status,spec,metrics,created_at,last_evaluated_at,reward_points,evaluated_cycles FROM sentinel_autonomy_candidates WHERE account_id=${id} ORDER BY created_at DESC,candidate_id LIMIT 500`,
  sql`SELECT status,count(*)::int AS n FROM sentinel_autonomy_candidates WHERE account_id=${id} GROUP BY status ORDER BY status`,
- sql`SELECT observed_at,status,observations FROM sentinel_v3_shadow_cycles ORDER BY observed_at DESC LIMIT 1`,
- sql`SELECT observed_at,status,observations->0->'market_radar' AS radar FROM sentinel_v3_shadow_cycles WHERE observed_at>now()-interval '12 hours' AND observations->0->'market_radar' IS NOT NULL ORDER BY observed_at DESC LIMIT 150`,
+ sql`SELECT observed_at,status,observations FROM sentinel_v3_shadow_cycles WHERE observations->0->>'account_scope'=${id} AND execution_enabled=false ORDER BY observed_at DESC LIMIT 1`,
+ sql`SELECT observed_at,status,observations->0->'market_radar' AS radar FROM sentinel_v3_shadow_cycles WHERE observed_at>now()-interval '12 hours' AND observations->0->>'account_scope'=${id} AND execution_enabled=false AND observations->0->'market_radar' IS NOT NULL ORDER BY observed_at DESC LIMIT 150`,
  sql`SELECT title,topic,published_year,doi,last_seen_at FROM sentinel_autonomy_papers ORDER BY last_seen_at DESC LIMIT 24`,
  sql`SELECT bar_time,open,high,low,close FROM sentinel_brain_candles WHERE account_id=${id} AND symbol=${symbol} AND timeframe=${tf} AND bar_time+CASE WHEN ${tf}='H1' THEN interval '1 hour' ELSE interval '15 minutes' END<=now() ORDER BY bar_time DESC LIMIT 96`,
  sql`SELECT symbol,timeframe,candle_count,generated_at,reward_points FROM sentinel_autonomy_broker_hypotheses WHERE account_id=${id} ORDER BY generated_at DESC LIMIT 24`
@@ -40,8 +40,12 @@ async function handler(req,res){
  const seen=new Map();for(const h of history){const rr=radar(h.radar);for(const m of rr?.markets||[]){if(!seen.has(m.symbol))seen.set(m.symbol,{...m,observed_at:stamp(h.observed_at)})}}
  const rec=obs[0]?.broker_reconciliation;
  const evidence=rec?{status:clean(rec.status,80),positions:num(rec.positions),closed:num(rec.confirmed_closed),matched:num(rec.matching_fill_amounts),pending:num(rec.pending_orders),mismatches:num(rec.fill_mismatches),unknown:num(rec.unknown)}:null;
- const data=bars.slice().reverse().map(b=>({at:stamp(b.bar_time),o:num(b.open),h:num(b.high),l:num(b.low),c:num(b.close)})).filter(b=>b.at&&[b.o,b.h,b.l,b.c].every(v=>v!==null&&v>0)&&b.h>=Math.max(b.o,b.c)&&b.l<=Math.min(b.o,b.c));
- return send(res,200,{ok:true,as_of:new Date().toISOString(),trader_at:stamp(a[0].observed_at),shadow_at:stamp(s?.observed_at),shadow_status:clean(s?.status),scope:"DEMO_READ_ONLY",execution_enabled:false,candidates:rows.map(candidate),counts:counts.map(x=>({status:clean(x.status,64),n:num(x.n)})),truncated:counts.reduce((sum,x)=>sum+Number(x.n),0)>rows.length,radar:r,market_memory:[...seen.values()],reconciliation:evidence,quotes:obs.filter(x=>x.tf==="M1").map(x=>({symbol:clean(x.symbol,24),verified:x.quote_timestamp_verified===true,source_at:stamp(x.stream_source_at),reason:clean(x.rest_quote_status,70)})),papers:papers.map(x=>({title:clean(x.title,240),topic:clean(x.topic,60),year:num(x.published_year),doi:/^10\.\d{4,9}\/[A-Za-z0-9._;()/:+-]{3,190}$/i.test(x.doi||"")?x.doi:null,at:stamp(x.last_seen_at)})),learnings:learn.map(x=>({symbol:clean(x.symbol,24),tf:clean(x.timeframe,8),bars:num(x.candle_count),reward:num(x.reward_points),at:stamp(x.generated_at)})),chart:{symbol,tf,bars:data}});
+ const native=r?.universe?.find(x=>x.symbol===symbol)?.native;
+ const extra=typeof native==="string"&&/^[A-Za-z0-9._#-]{2,24}$/.test(native)&&tf==="H1"?await sql`SELECT bar_time,open,high,low,close FROM sentinel_nexus_market_candles WHERE account_id=${id} AND symbol=${symbol} AND native_symbol=${native} AND timeframe=${tf} AND bar_time+interval '1 hour'<=now() ORDER BY bar_time DESC LIMIT 96`:null;
+ const selected=extra===null?bars:extra;
+ const chartSource=extra===null?"BRAIN_CANDLES":"BROKER_MARKET_CACHE";
+ const data=selected.slice().reverse().map(b=>({at:stamp(b.bar_time),o:num(b.open),h:num(b.high),l:num(b.low),c:num(b.close)})).filter(b=>b.at&&[b.o,b.h,b.l,b.c].every(v=>v!==null&&v>0)&&b.h>=Math.max(b.o,b.c)&&b.l<=Math.min(b.o,b.c));
+ return send(res,200,{ok:true,as_of:new Date().toISOString(),trader_at:stamp(a[0].observed_at),shadow_at:stamp(s?.observed_at),shadow_status:clean(s?.status),scope:"DEMO_READ_ONLY",execution_enabled:false,candidates:rows.map(candidate),counts:counts.map(x=>({status:clean(x.status,64),n:num(x.n)})),truncated:counts.reduce((sum,x)=>sum+Number(x.n),0)>rows.length,radar:r,market_memory:[...seen.values()],reconciliation:evidence,quotes:obs.filter(x=>x.tf==="M1").map(x=>({symbol:clean(x.symbol,24),verified:x.quote_timestamp_verified===true,source_at:stamp(x.stream_source_at),reason:clean(x.rest_quote_status,70),bid:x.quote_timestamp_verified===true?num(x.sample_bid):null,ask:x.quote_timestamp_verified===true?num(x.sample_ask):null})),cache:obs[0]?.market_cache?{status:clean(obs[0].market_cache.status,60),received:num(obs[0].market_cache.received),inserted:num(obs[0].market_cache.inserted)}:null,papers:papers.map(x=>({title:clean(x.title,240),topic:clean(x.topic,60),year:num(x.published_year),doi:/^10\.\d{4,9}\/[A-Za-z0-9._;()/:+-]{3,190}$/i.test(x.doi||"")?x.doi:null,at:stamp(x.last_seen_at)})),learnings:learn.map(x=>({symbol:clean(x.symbol,24),tf:clean(x.timeframe,8),bars:num(x.candle_count),reward:num(x.reward_points),at:stamp(x.generated_at)})),chart:{symbol,tf,source:chartSource,bars:data}});
  }catch(_){return send(res,503,{ok:false,error:"NEXUS_DATA_UNAVAILABLE"})}
 }
 module.exports=handler;module.exports._test={allowed,candidate,radar,num,clean};
