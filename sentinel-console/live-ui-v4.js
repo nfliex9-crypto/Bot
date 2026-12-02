@@ -44,12 +44,22 @@ window.SentinelLive=(()=>{
     if(sourceMarket(selected))return sourceMarket(selected);
     return snapshot?.markets?.[0]||null;
   };
-  const isFresh=m=>m?.contract_status==="BROKER_CONTRACT_VERIFIED"&&m.quote_ready===true&&
-    m.quote!==null&&m.quote_age_seconds!==null&&Number(m.quote_age_seconds)<=600;
+  const sourceAge=timestamp=>{if(typeof timestamp!=="string"||!timestamp)return null;const t=Date.parse(timestamp),now=Date.now();return Number.isFinite(t)&&t<=now?(now-t)/1000:null;};
+  const transportFresh=()=>!error&&lastSuccess>0&&Date.now()-lastSuccess<=45000&&sourceAge(snapshot?.generated_at)!==null&&sourceAge(snapshot?.generated_at)<=45;
+  const healthy=(kind)=>{const h=snapshot?.health||{},t=kind==="trader"?snapshot?.trader_at:snapshot?.brain?.updated_at,limit=kind==="trader"?600:1800,a=sourceAge(t);return transportFresh()&&h[kind]==="FRESH"&&a!==null&&a<=limit&&(kind==="trader"?h.trade_status==="COMPLETED":h.research_status==="COMPLETED");};
+  const isFresh=m=>{const a=sourceAge(m?.quote_at||m?.quote?.at);return transportFresh()&&m?.contract_status==="BROKER_CONTRACT_VERIFIED"&&m.quote_ready===true&&m.quote&&a!==null&&a<=600&&[m.quote.bid,m.quote.ask,m.quote.mid].every(v=>typeof v==="number"&&Number.isFinite(v)&&v>0)&&m.quote.ask>=m.quote.bid;};
+  function core(fresh,d){
+    const t=d.trader_at;
+    return "<div class='sc-core-wrap'><svg class='sc-core-eye' data-fresh='"+fresh+"' viewBox='0 0 200 200' aria-hidden='true'>"+
+      "<circle cx='100' cy='100' r='88' fill='none' stroke='currentColor' opacity='.55'/><circle cx='100' cy='100' r='66' fill='none' stroke='currentColor' opacity='.25'/><circle cx='100' cy='100' r='44' fill='none' stroke='currentColor' opacity='.25'/>"+
+      Array.from({length:72},(_,i)=>{const a=i*Math.PI/36,r=i%6===0?80:84;return "<line x1='"+(100+88*Math.sin(a))+"' y1='"+(100-88*Math.cos(a))+"' x2='"+(100+r*Math.sin(a))+"' y2='"+(100-r*Math.cos(a))+"' stroke='currentColor' opacity='.45'/>";}).join("")+
+      "<g class='sc-core-sweep'><path d='M100 100L100 12A88 88 0 0 0 38 38Z' fill='currentColor' opacity='.13'/><path d='M100 100V12' stroke='currentColor'/></g><path d='M66 100Q100 74 134 100Q100 126 66 100Z' fill='#05070c' stroke='currentColor' stroke-width='1.6'/><circle class='sc-core-iris' cx='100' cy='100' r='9' fill='currentColor'/></svg>"+
+      "<div class='sc-core-copy'><strong>SENTINEL CORE</strong><span>"+(fresh?"آخر دورة موثقة وحديثة":"حالة البيانات متأخرة أو غير مؤكدة")+"</span><time>"+safe(date(t))+"</time></div></div>";
+  }
   const series=m=>{
     const now=Date.now(),min=now-rangeHours*3600000;
-    return (m?.history||[]).filter(p=>Number.isFinite(Number(p.mid))&&
-      Number.isFinite(Date.parse(p.at))&&Date.parse(p.at)>=min).sort((a,b)=>Date.parse(a.at)-Date.parse(b.at));
+    return (m?.history||[]).filter(p=>typeof p.mid==="number"&&Number.isFinite(p.mid)&&p.mid>0&&
+      Number.isFinite(Date.parse(p.at))&&Date.parse(p.at)>=min&&Date.parse(p.at)<=now).sort((a,b)=>Date.parse(a.at)-Date.parse(b.at));
   };
   function chart(m){
     const pts=series(m);
@@ -99,17 +109,17 @@ window.SentinelLive=(()=>{
   }
   function hero(d){
     const h=d.health||{},a=d.account||{},auth=d.authorization||{};
-    const online=h.trader==="FRESH",brain=h.brain==="FRESH";
+    const online=healthy("trader"),brain=healthy("brain");
     const armed=auth.enabled===true&&Date.parse(auth.expires_at)>Date.now()&&
       h.execution_mode==="UNVERIFIED_DEMO_TRIAL";
-    return "<section class='sc-hero'><div class='sc-hero-top'><span class='sc-eyebrow'><i class='sc-pulse'></i> SENTINEL / TRADING INTELLIGENCE</span>"+
-      "<span class='sc-build'>TERMINAL V4.0 <span>•</span> READ-ONLY CONTROL PLANE</span></div>"+
+    return "<section class='sc-hero' data-fresh='"+online+"'><div class='sc-hero-top'><span class='sc-eyebrow'><i class='sc-pulse'></i> SENTINEL / TRADING INTELLIGENCE</span>"+
+      "<span class='sc-build'>TERMINAL / GOLD EDITION <span>•</span> READ-ONLY CONTROL PLANE</span></div>"+
       "<div class='sc-hero-body'><div class='sc-hero-copy'><div class='sc-overline'>OPERATIONS OVERVIEW</div>"+
       "<h1>السوق تحت المراقبة<span>.</span><br><em>كل قرار إلو دليل.</em></h1>"+
       "<p>لوحة عمليات مرتبطة بسجلات Fusion وNeon: أسعار فعلية، دورات تداول، صفقات الوسيط، وتقدّم العقل — بدون بيانات تجريبية مصطنعة.</p>"+
       "<div class='sc-hero-pills'>"+status(online,"محرك التداول "+(online?"متصل":"متأخر"))+
       status(brain,"العقل "+(brain?"نشط":"متأخر"))+
-      status(armed,"Demo "+(armed?"مصرّح":"غير مصرّح"))+"</div></div>"+
+      status(armed,"Demo "+(armed?"مصرّح":"غير مصرّح"))+"</div>"+core(online,d)+"</div>"+
       "<div class='sc-account'><div class='sc-account-head'><span>CONNECTED ACCOUNT</span><span class='sc-account-badge'>DEMO ONLY</span></div>"+
       "<strong>FUSION <i>MARKETS</i></strong><div class='sc-account-number'>MT5 <span>•••• "+safe(a.last4||"—")+"</span></div>"+
       "<div class='sc-account-rule'></div><div class='sc-account-row'><span>آخر فحص</span><b>"+safe(age(h.trader_age_seconds))+"</b></div>"+
@@ -286,7 +296,7 @@ window.SentinelLive=(()=>{
     return "<section class='sc-panel sc-cycle-panel'><div class='sc-section-header'><div>"+
       "<div class='sc-overline'>AUTOMATION / VERIFIED CYCLES</div><h2>نبض محرك التداول</h2>"+
       "<p>آخر "+rows.length+" دورات مسجلة في Neon</p></div>"+
-      status(d.health?.trader==="FRESH",d.health?.trader==="FRESH"?"الدورات حديثة":"الدورات متأخرة")+"</div>"+
+      status(healthy("trader"),healthy("trader")?"الدورات حديثة":"الدورات متأخرة")+"</div>"+
       "<div class='sc-cycle-body'><div class='sc-cycle-bars'>"+(bars||"<span class='sc-empty-inline'>لا توجد دورات</span>")+"</div>"+
       "<div class='sc-cycle-legend'><span><i class='sc-cycle-ok'></i> فحص مكتمل</span>"+
       "<span><i class='sc-cycle-signal'></i> إشارة</span><span><i class='sc-cycle-trade'></i> أمر</span>"+
@@ -342,7 +352,8 @@ window.SentinelLive=(()=>{
       const res=await fetch("/api/live",{method:"GET",credentials:"same-origin",
         headers:{Accept:"application/json"},cache:"no-store",signal:controller.signal});
       const body=await res.json();
-      if(!res.ok||body?.ok!==true)throw Error(String(body?.error||"LIVE_API_UNAVAILABLE").slice(0,90));
+      if(!res.ok||body?.ok!==true||!Array.isArray(body.markets)||!body.health||sourceAge(body.generated_at)===null||sourceAge(body.generated_at)>45)throw Error(String(body?.error||"LIVE_API_UNAVAILABLE").slice(0,90));
+      if(snapshot&&Date.parse(body.generated_at)<Date.parse(snapshot.generated_at))throw Error("OUT_OF_ORDER_SNAPSHOT");
       snapshot=body;lastSuccess=Date.now();error="";
       if(!sourceMarket(selected))selected=body.markets?.[0]?.symbol||"XAUUSD";
     }catch(e){error="آخر محاولة لم تنجح";if(!snapshot)error+=" ("+String(e?.name||"Error").slice(0,22)+")"}
