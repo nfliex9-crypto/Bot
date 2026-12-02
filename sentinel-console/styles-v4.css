@@ -283,3 +283,54 @@ border-radius:7px;padding:8px 9px;background:#112433;color:#d1e7ec;font-size:10p
 .sc-amt-pdf-source strong{display:block;font-size:10px;line-height:1.5;color:#d6ebf2;overflow-wrap:anywhere;direction:ltr;text-align:right}
 .sc-amt-pdf-source small{display:block;font-size:9px;color:#8aa9b5;margin-top:5px}
 @media(max-width:540px){.sc-amt-pdfs{grid-template-columns:1fr}}
+
+
+/* Sentinel upgraded design: graphite, restrained gold, green/red for market direction. */
+:root{--sc-bg:#05070c;--sc-surface:#10151f;--sc-surface2:#171d2a;--sc-stroke:#292b34;--sc-ink:#e7eaf3;--sc-dim:#9ca8b8;--sc-mint:#6ee7b7;--sc-red:#fb7185;--sc-gold:#e7b84b}
+body{background:#05070c}
+#app{background:#05070c}
+.main-shell{background:radial-gradient(ellipse 800px 500px at 90% 0%,#e7b84b0b,transparent 70%),#05070c}
+.sidebar{background:linear-gradient(180deg,#10151f,#090c13);border-color:#e7b84b22}
+.topbar,.statusbar{background:#0a0e16;border-color:#e7b84b22}
+.brand-mark{background:linear-gradient(145deg,#fde7a0,#c99a2e);color:#05070c;border-color:#e7b84b;box-shadow:0 0 24px #e7b84b30}
+.brand-dot,.workspace-version{color:#e7b84b}
+.nav-item.active{color:#f9e08f;background:linear-gradient(90deg,#e7b84b20,#10151f);border-color:#e7b84b50}
+.nav-item:focus-visible,.sc-root button:focus-visible{outline:2px solid #e7b84b;outline-offset:3px}
+.sc-hero{background:radial-gradient(ellipse at 10% 0%,#e7b84b17,transparent 63%),linear-gradient(135deg,#141922,#0a0e16);border-color:#e7b84b40;border-radius:20px;box-shadow:0 16px 48px #0007}
+.sc-hero:before{display:none}
+.sc-hero-copy h1 span,.sc-hero-copy h1 em,.sc-eyebrow,.sc-overline,.sc-build span{color:#e7b84b}
+.sc-hero-copy p,.sc-section-header p,.sc-metric-label{color:#a7afbf}
+.sc-account,.sc-panel,.sc-metric{background:linear-gradient(155deg,#10151f,#080b12);border:1px solid #ffffff15;box-shadow:inset 0 1px 0 #ffffff08,0 12px 30px #0003}
+.sc-panel,.sc-metric{border-radius:14px}
+.sc-account{border-color:#e7b84b33}
+.sc-account>strong i,.sc-account-head,.sc-account-number span{color:#e7b84b}
+.sc-account-rule,.sc-hero-bottom,.sc-watch-header,.sc-watch-footer,.sc-quote-strip,.sc-quote-strip>div,.sc-ledger .sc-section-header,.sc-brain .sc-section-header,.sc-cycle-panel .sc-section-header,.sc-activity .sc-section-header,.sc-table th,.sc-table td{border-color:#ffffff12}
+.sc-hero-bottom{background:#05070c55}
+.sc-account-rule{background:#ffffff16}
+.sc-metric.sc-accent{background:linear-gradient(145deg,#e7b84b18,#10151f);border-color:#e7b84b40}
+.sc-metric.sc-accent strong{color:#f9e08f}
+.sc-metric:before,.sc-metric.sc-accent:before{background:#e7b84b}
+.sc-metric:hover{border-color:#e7b84b55}
+.sc-refresh{background:#e7b84b;color:#05070c;border-color:#e7b84b}
+.sc-refresh:hover{background:#f9e08f}
+.sc-segments{background:#05070c;border-color:#ffffff1a}
+.sc-segments button.active{background:#e7b84b22;color:#f9e08f}
+.sc-watch-row.selected,.sc-watch-row:hover{background:#e7b84b10;border-color:#e7b84b40}
+.sc-watch-icon{background:#e7b84b13;border-color:#e7b84b33;color:#f3cd63}
+.sc-brain-stats>div{background:#080b12;border-color:#ffffff14}
+.sc-chart-gridline{stroke:#ffffff17}
+.sc-chart-label{fill:#9ca8b8}
+.sc-core-wrap{display:flex;align-items:center;gap:15px;margin-top:16px;flex-wrap:wrap}
+.sc-core-eye{width:112px;height:112px;flex:0 0 112px;color:#a07f3a;overflow:visible}
+.sc-core-eye[data-fresh="true"]{color:#e7b84b}
+.sc-core-eye .sc-core-sweep{transform-origin:100px 100px}
+.sc-core-eye[data-fresh="true"] .sc-core-sweep{animation:sentinel-core-scan 9s linear infinite}
+.sc-core-eye[data-fresh="true"] .sc-core-iris{filter:drop-shadow(0 0 8px #e7b84b)}
+@keyframes sentinel-core-scan{to{transform:rotate(360deg)}}
+.sc-core-copy{display:grid;gap:5px;color:#a7afbf;font-size:11px}
+.sc-core-copy strong{color:#f3cd63;font-size:14px}
+.sc-core-copy time{font-family:'IBM Plex Mono',monospace;direction:ltr}
+.sc-pulse{animation:none;background:#a07f3a;box-shadow:none}
+.sc-hero[data-fresh="true"] .sc-pulse{animation:sc-pulse 2.7s ease-in-out infinite;background:#6ee7b7;box-shadow:0 0 14px #6ee7b766}
+@media(max-width:600px){.sc-core-eye{width:88px;height:88px;flex-basis:88px}.sc-core-wrap{gap:10px}.sc-core-copy{font-size:10px}}
+@media(prefers-reduced-motion:reduce){.sc-core-eye .sc-core-sweep,.sc-hero .sc-pulse{animation:none!important}}
