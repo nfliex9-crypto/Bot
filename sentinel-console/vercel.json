@@ -56,5 +56,7 @@
       "sentinel-quant-hardening-20261118": false,
       "sentinel-independent-trader-v1": false
     }
-  }
+  },
+  "ignoreCommand": "if [ \"$VERCEL_GIT_COMMIT_REF\" = \"sentinel-nexus-secure-v1\" ] && [ \"$VERCEL_ENV\" = \"preview\" ]; then exit 1; else exit 0; fi",
+  "installCommand": "npm install --ignore-scripts --no-audit --no-fund"
 }

@@ -1,0 +1,25 @@
+name: NEXUS isolated review
+on:
+  push:
+    branches: [sentinel-nexus-secure-v1]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - working-directory: sentinel-console
+        run: |
+          npm install --ignore-scripts --no-audit --no-fund
+          node --check nexus.js
+          node --check api/nexus.js
+          node --test tests/nexus.test.cjs
+          node --test tests/cross-market-v1.test.mjs tests/cloud-reconciliation-v2.test.mjs tests/cloud-tick-proof.test.mjs

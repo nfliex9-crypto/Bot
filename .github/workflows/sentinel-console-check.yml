@@ -5,11 +5,16 @@ on:
     branches: [sentinel-console-isolated-v1, sentinel-quant-hardening-20261118, sentinel-independent-trader-v1, sentinel-ui-v4-live, sentinel-edge-lab-v1, sentinel-amt-curriculum-v1, sentinel-source-execution-v1]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   syntax-and-isolation:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
       - name: Check JavaScript syntax
         run: |
           node --check sentinel-console/app.js
@@ -115,7 +120,9 @@ jobs:
   windows-installer-syntax:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
       - name: Parse all Windows installer and watchdog PowerShell scripts
         shell: pwsh
         run: |
