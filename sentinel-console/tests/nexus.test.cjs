@@ -1,0 +1,8 @@
+"use strict";
+const test=require("node:test"),assert=require("node:assert/strict");
+const {allowed,candidate,radar,num,clean}=require("../api/nexus")._test;
+test("GET and private SSO required",()=>{const req={method:"GET",headers:{host:"sentinel-mt5-console.vercel.app"}},env={SENTINEL_VERCEL_SSO:"enabled"};assert.equal(allowed(req,env),true);assert.equal(allowed(req,{}),false);assert.equal(allowed({...req,method:"POST"},env),false);assert.equal(allowed({...req,headers:{host:"evil.example"}},env),false);assert.equal(allowed({...req,headers:{...req.headers,"sec-fetch-site":"cross-site"}},env),false)});
+test("numeric unknowns remain unknown",()=>{assert.equal(num(null),null);assert.equal(num(""),null);assert.equal(num("NaN"),null);assert.equal(num("0"),0)});
+test("candidate exports only whitelisted fields, never enables orders",()=>{const r=candidate({candidate_id:"x",spec:{fast:20,secret:"credential"},metrics:{validation:{trades:12,expectancy_r:0.2}},execution_enabled:true});assert.deepEqual(r.spec,{fast:20});assert.equal(r.validation.trades,12);assert.equal(r.holdout.trades,null);assert.equal(r.execution_enabled,false);assert.equal(r.secret,undefined)});
+test("untrusted control characters removed",()=>{assert.equal(clean("a\u202eb\u2066c"),"a b c")});
+test("market data remains research only",()=>{const r=radar({markets:[{symbol:"BTCUSD",return_24h_pct:null}],links:[{a:"BTCUSD",b:"XAUUSD",same_hour:{n:60,r:0.5}}],execution_enabled:true});assert.equal(r.markets[0].return_24h_pct,null);assert.equal(r.links[0].same_hour.r,0.5);assert.equal(r.execution_enabled,false);assert.equal(radar(null),null)});

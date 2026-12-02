@@ -18,6 +18,9 @@
     },
     "api/adaptive-v3.js": {
       "maxDuration": 60
+    },
+    "api/nexus.js": {
+      "maxDuration": 30
     }
   },
   "headers": [
