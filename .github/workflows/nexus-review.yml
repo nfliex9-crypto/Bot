@@ -8,7 +8,7 @@ permissions:
 jobs:
   review:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -18,9 +18,18 @@ jobs:
           node-version: '24'
       - working-directory: sentinel-console
         run: |
-          npm install --ignore-scripts --no-audit --no-fund
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm audit --omit=dev --audit-level=high
           node --check nexus.js
           node --check api/nexus.js
-          node --test tests/nexus.test.cjs
+          node --test tests/nexus.test.cjs tests/nexus-evidence.test.cjs
           node --check worker/cloud-trader/neon-shadow-nexus-v2.mjs
           node --test tests/nexus-cache.test.mjs tests/cross-market-v1.test.mjs tests/cloud-reconciliation-v2.test.mjs tests/cloud-tick-proof.test.mjs
+      - working-directory: sentinel-console
+        run: |
+          npx --no-install playwright install --with-deps chromium
+          node --test tests/nexus-browser.test.cjs
+      - working-directory: sentinel-bridge
+        run: |
+          npm ci --omit=dev --ignore-scripts --no-audit --no-fund
+          npm audit --omit=dev --audit-level=high

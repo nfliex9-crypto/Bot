@@ -25,5 +25,6 @@
       "sentinel-quant-hardening-20261118": false,
       "sentinel-independent-trader-v1": false
     }
-  }
+  },
+  "installCommand": "npm ci --omit=dev --ignore-scripts --no-audit --no-fund"
 }

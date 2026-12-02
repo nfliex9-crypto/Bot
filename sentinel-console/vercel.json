@@ -58,5 +58,5 @@
     }
   },
   "ignoreCommand": "if [ \"$VERCEL_GIT_COMMIT_REF\" = \"sentinel-nexus-secure-v1\" ]; then exit 1; else exit 0; fi",
-  "installCommand": "npm install --ignore-scripts --no-audit --no-fund"
+  "installCommand": "npm ci --omit=dev --ignore-scripts --no-audit --no-fund"
 }

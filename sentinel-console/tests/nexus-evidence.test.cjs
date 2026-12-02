@@ -1,0 +1,11 @@
+"use strict";
+const test=require("node:test"),assert=require("node:assert/strict");
+const {pooledEvidence,lifecycleReadiness}=require("../lib/nexus-evidence.cjs");
+const now=Date.parse("2026-12-02T22:10:00Z"),h=3600000,start=Math.floor(now/h)*h-100*h,rows=[];let a=100,b=50;
+for(let i=0;i<100;i++){let d=(i%7-3)*.0004;a*=Math.exp(d);b*=Math.exp(-d);for(const [symbol,native,close] of [["BTCUSD","BTCUSD",a],["US500","SPX500",b]])rows.push({symbol,native_symbol:native,bar_time:new Date(start+i*h).toISOString(),close})}
+const universe=[{symbol:"US500",native:"SPX500"}];
+test("aligned close-to-close returns; exact broker aliases",()=>{const p=pooledEvidence(rows,universe,now);assert.equal(p.links.length,1);assert.equal(p.links[0].same_hour.n,99);assert.ok(p.links[0].same_hour.r<-.99999);assert.equal(p.execution_enabled,false);assert.equal(p.markets.find(x=>x.symbol==="US500").status,"RESEARCH_READY")});
+test("gaps are not interpolated",()=>{const p=pooledEvidence(rows.filter(x=>!(x.symbol==="US500"&&x.bar_time===new Date(start+95*h).toISOString())),universe,now);assert.equal(p.markets.find(x=>x.symbol==="US500").status,"GAPPED_WINDOW");assert.equal(p.links[0].same_hour.n,97)});
+test("unknown alias, conflicting duplicates and low support blocked",()=>{for(const r of [rows.map(x=>x.symbol==="US500"?{...x,native_symbol:"WRONG"}:x),[...rows,{...rows[0],close:100000}],rows.slice(0,30)])assert.equal(pooledEvidence(r,universe,now).links.length,0)});
+test("closed-bar boundary and stale history",()=>{const p=pooledEvidence([...rows,{symbol:"BTCUSD",native_symbol:"BTCUSD",bar_time:new Date(Math.floor(now/h)*h).toISOString(),close:100000}],universe,now);assert.equal(p.links[0].same_hour.n,99);assert.equal(pooledEvidence(rows,universe,now+3*h).markets.find(x=>x.symbol==="US500").status,"HISTORICAL_ONLY")});
+test("V11 never authorizes shadow cutover or adopts open incumbent trades",()=>{const p=lifecycleReadiness({status:"MATCHED_READ_ONLY",positions:1,pending:0},new Date(now-30000).toISOString(),now,[]);assert.ok(p.reasons.includes("EXISTING_POSITION_OR_UNKNOWN"));assert.ok(p.reasons.includes("INCUMBENT_TRADER_ACTIVE"));assert.equal(p.cutover_authorized,false);assert.equal(p.execution_enabled,false)});
