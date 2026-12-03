@@ -44,3 +44,33 @@ export async function economic(slot,fetcher=fetch){
  return {status:"OFFICIAL_BLS_CALENDAR",events:[...events,...snapshot.filter(x=>x.precision==="DATE_ONLY")],execution_enabled:false,actual_surprise_available:false};
  }catch(_){return {status:"VERIFIED_SNAPSHOT_NOT_LIVE",as_of:"2026-12-03",events:snapshot,execution_enabled:false,actual_surprise_available:false};}
 }
+
+export function parseEcb(xml,slot){
+ if(typeof xml!=="string"||xml.length>100000)return null;
+ const day=/<Cube\s+time=['"](\d{4}-\d{2}-\d{2})['"]/.exec(xml)?.[1];
+ if(!day||Date.parse(day)>slot||slot-Date.parse(day)>7*86400000)return null;
+ const rates={};for(const m of xml.matchAll(/<Cube\s+currency=['"]([A-Z]{3})['"]\s+rate=['"]([\d.]+)['"]/g)){const x=Number(m[2]);if(["USD","JPY","GBP","CHF","AUD","CAD"].includes(m[1])&&Number.isFinite(x)&&x>0)rates[m[1]]=x;}
+ return rates.USD&&rates.GBP?{day,base:"EUR",rates,frequency:"DAILY_REFERENCE_NOT_LIVE",execution_enabled:false}:null;
+}
+export async function ecb(slot,fetcher=fetch){
+ try{const r=await get("https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml","application/xml",fetcher);const x=parseEcb(await r.text(),slot);return x?{status:"READY_DAILY_REFERENCE",...x}:{status:"UNAVAILABLE",execution_enabled:false};}
+ catch(_){return {status:"UNAVAILABLE",execution_enabled:false};}
+}
+export function parseFed(xml,slot){
+ if(typeof xml!=="string"||xml.length>1e6)return [];
+ const plain=s=>s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g,"$1").replace(/<[^>]*>/g,"").replace(/&amp;/g,"&").replace(/[\x00-\x1f\u202a-\u202e]/g," ").trim().slice(0,240);
+ const items=[];for(const m of xml.matchAll(/<item>([\s\S]*?)<\/item>/gi)){
+  const s=m[1],t=Date.parse(s.match(/<pubDate>([\s\S]*?)<\/pubDate>/i)?.[1]),title=plain(s.match(/<title>([\s\S]*?)<\/title>/i)?.[1]||"");
+  if(Number.isFinite(t)&&t<=slot&&slot-t<=30*86400000&&title)items.push({at:iso(t),title,source:"FED_MONETARY_POLICY_RSS"});
+ }return items.sort((a,b)=>b.at.localeCompare(a.at)).slice(0,15);
+}
+export async function fedNews(slot,fetcher=fetch){
+ try{const r=await get("https://www.federalreserve.gov/feeds/press_monetary.xml","application/rss+xml",fetcher);const items=parseFed(await r.text(),slot);return {status:items.length?"OFFICIAL_HEADLINES":"NO_RECENT_ITEMS",items,execution_enabled:false};}
+ catch(_){return {status:"UNAVAILABLE",items:[],execution_enabled:false};}
+}
+export function eventResponse(event,bars,slot){
+ const t=Date.parse(event?.at);if(!Number.isSafeInteger(t)||t%MIN||slot<t+15*MIN)return {status:"AWAITING_EVENT"};
+ const map=new Map(bars.map(x=>[x.t,x]));const before=map.get(t-MIN),after=map.get(t+14*MIN);if(!before||!after)return {status:"GAP"};
+ for(let i=0;i<15;i++)if(!map.has(t+i*MIN))return {status:"GAP"};
+ const window=Array.from({length:15},(_,i)=>map.get(t+i*MIN));return {status:"OBSERVED_NOT_CAUSAL",return_pct:100*(after.c/before.c-1),range_pct:100*(Math.max(...window.map(x=>x.h))-Math.min(...window.map(x=>x.l)))/before.c,execution_enabled:false};
+}

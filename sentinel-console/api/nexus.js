@@ -18,6 +18,26 @@ function radar(x){
 }
 function send(res,code,body){res.setHeader("Cache-Control","private, no-store, max-age=0");res.setHeader("X-Content-Type-Options","nosniff");res.setHeader("Cross-Origin-Resource-Policy","same-origin");return res.status(code).json(body)}
 function allowed(req,env){return req.method==="GET"&&env.SENTINEL_VERCEL_SSO==="enabled"&&/^sentinel-mt5-console(?:-[a-z0-9-]+)?\.vercel\.app$/.test(String(req.headers.host||"").toLowerCase())&&req.headers["sec-fetch-site"]!=="cross-site"}
+function labView(cycle,states,summary,parity){
+ const p=summary?.payload||{},latest=cycle?.payload||{},arr=x=>Array.isArray(x)?x:[];
+ const fresh=stamp(cycle?.finished_at),researchAt=stamp(summary?.observed_at);
+ return {execution_enabled:false,minute:{status:clean(cycle?.status,64),at:fresh,markets:arr(latest.rows).filter(x=>SYMBOLS.has(x.symbol)).map(x=>({symbol:x.symbol,status:clean(x.status,64),bars:num(x.closed_bars),samples:num(x.samples),latest:stamp(x.latest_bar),prospective:x.prospective===true})),models:arr(states).filter(x=>SYMBOLS.has(x.symbol)).slice(0,20).map(x=>({symbol:x.symbol,at:stamp(x.bar_time),samples:num(x.samples)}))},
+ lab:{status:clean(p.status,64),at:researchAt,markets:num(p.markets),specs:num(p.generated_specs),new_trials:num(p.new_trials),forecasts:arr(p.forecasts).slice(0,20).filter(x=>SYMBOLS.has(x.symbol)).map(x=>({symbol:x.symbol,n:num(x.n),days:num(x.days),brier:num(x.brier),accuracy:num(x.accuracy),stage:clean(x.stage,80)})),
+ strategies:arr(p.strategies).slice(0,100).filter(x=>SYMBOLS.has(x.symbol)).map(x=>({symbol:x.symbol,candidate:clean(x.candidate,80),n:num(x.n),days:num(x.days),expectancy:num(x.expectancy_stress_r),pf:num(x.profit_factor_stress),drawdown:num(x.drawdown_r),stage:clean(x.stage,80)})),
+ correlations:arr(p.correlations).slice(0,20).filter(x=>SYMBOLS.has(x.a)&&SYMBOLS.has(x.b)).map(x=>({a:x.a,b:x.b,n:num(x.n),r:num(x.r),status:clean(x.status,80)})),
+ providers:Object.entries(p.external||{}).filter(([k])=>["coinbase","ecb","fed"].includes(k)).map(([k,x])=>({name:k,status:clean(x.status,80),at:stamp(x.observed_at),bars:num(x.bars)})),
+ calendar_status:clean(p.calendar?.status,80),events:arr(p.calendar?.events).slice(0,20).map(x=>({title:clean(x.title,180),at:stamp(x.at),date:clean(x.date,30),impact:clean(x.impact,20)})),
+ news:arr(p.external?.fed?.items).slice(0,10).map(x=>({title:clean(x.title,240),at:stamp(x.at)})),
+ parity:arr(parity).filter(x=>SYMBOLS.has(x.symbol)).map(x=>({symbol:x.symbol,matched:num(x.matched),within:num(x.within),max_bps:num(x.max_bps),at:stamp(x.latest)}))}};
+}
+async function researchView(sql){
+ try{const [cycle,states,summary,parity]=await Promise.all([
+ sql`SELECT status,finished_at,payload FROM sentinel_stream.m1_cycles ORDER BY slot DESC LIMIT 1`,
+ sql`SELECT symbol,bar_time,model->>'n' AS samples FROM sentinel_stream.m1_state ORDER BY symbol LIMIT 20`,
+ sql`SELECT observed_at,payload FROM sentinel_stream.lab_summary WHERE id=1`,
+ sql`SELECT symbol,count(*)::int AS matched,count(*) FILTER(WHERE within_tolerance)::int AS within,max(max_bps) AS max_bps,max(observed_at) AS latest FROM sentinel_stream.m5_parity WHERE minute>now()-interval '7 days' GROUP BY symbol`
+ ]);return labView(cycle[0],states,summary[0],parity);}catch(_){return null;}
+}
 async function handler(req,res){
  if(req.method!=="GET")return send(res,405,{ok:false,error:"READ_ONLY"});
  if(!allowed(req,process.env))return send(res,403,{ok:false,error:"PRIVATE_SSO_REQUIRED"});
@@ -56,7 +76,8 @@ async function handler(req,res){
  const selected=extra===null?bars:extra;
  const chartSource=extra===null?"BRAIN_CANDLES":"BROKER_MARKET_CACHE";
  const data=selected.slice().reverse().map(b=>({at:stamp(b.bar_time),o:num(b.open),h:num(b.high),l:num(b.low),c:num(b.close)})).filter(b=>b.at&&[b.o,b.h,b.l,b.c].every(v=>v!==null&&v>0)&&b.h>=Math.max(b.o,b.c)&&b.l<=Math.min(b.o,b.c));
- return send(res,200,{ok:true,as_of:new Date().toISOString(),trader_at:stamp(a[0].observed_at),shadow_at:stamp(s?.observed_at),shadow_status:clean(s?.status),scope:"DEMO_READ_ONLY",execution_enabled:false,candidates:rows.map(candidate),counts:counts.map(x=>({status:clean(x.status,64),n:num(x.n)})),truncated:counts.reduce((sum,x)=>sum+Number(x.n),0)>rows.length,radar:r,market_memory:pooled.markets.map(m=>({...m,observed_at:seen.get(m.symbol)?.observed_at||null})),reconciliation:evidence,lifecycle,v11,smart_market:smart,versions:{target:"V11",native:"V11_OFFLINE_TESTED",cloud_lifecycle:v11?"V11_SHADOW_EVIDENCE":"PENDING_V11_SHADOW_CYCLE",execution:"INCUMBENT_DEMO_UNVERIFIED_TRIAL",interface:"NEXUS"},quotes:quoteRows,cache:obs[0]?.market_cache?{status:clean(obs[0].market_cache.status,60),received:num(obs[0].market_cache.received),inserted:num(obs[0].market_cache.inserted)}:null,papers:papers.map(x=>({title:clean(x.title,240),topic:clean(x.topic,60),year:num(x.published_year),doi:/^10\.\d{4,9}\/[A-Za-z0-9._;()/:+-]{3,190}$/i.test(x.doi||"")?x.doi:null,at:stamp(x.last_seen_at)})),learnings:learn.map(x=>({symbol:clean(x.symbol,24),tf:clean(x.timeframe,8),bars:num(x.candle_count),reward:num(x.reward_points),at:stamp(x.generated_at)})),chart:{symbol,tf,source:chartSource,bars:data}});
+ const minute_research=await researchView(sql);
+ return send(res,200,{ok:true,minute_research,as_of:new Date().toISOString(),trader_at:stamp(a[0].observed_at),shadow_at:stamp(s?.observed_at),shadow_status:clean(s?.status),scope:"DEMO_READ_ONLY",execution_enabled:false,candidates:rows.map(candidate),counts:counts.map(x=>({status:clean(x.status,64),n:num(x.n)})),truncated:counts.reduce((sum,x)=>sum+Number(x.n),0)>rows.length,radar:r,market_memory:pooled.markets.map(m=>({...m,observed_at:seen.get(m.symbol)?.observed_at||null})),reconciliation:evidence,lifecycle,v11,smart_market:smart,versions:{target:"V11",native:"V11_OFFLINE_TESTED",cloud_lifecycle:v11?"V11_SHADOW_EVIDENCE":"PENDING_V11_SHADOW_CYCLE",execution:"INCUMBENT_DEMO_UNVERIFIED_TRIAL",interface:"NEXUS"},quotes:quoteRows,cache:obs[0]?.market_cache?{status:clean(obs[0].market_cache.status,60),received:num(obs[0].market_cache.received),inserted:num(obs[0].market_cache.inserted)}:null,papers:papers.map(x=>({title:clean(x.title,240),topic:clean(x.topic,60),year:num(x.published_year),doi:/^10\.\d{4,9}\/[A-Za-z0-9._;()/:+-]{3,190}$/i.test(x.doi||"")?x.doi:null,at:stamp(x.last_seen_at)})),learnings:learn.map(x=>({symbol:clean(x.symbol,24),tf:clean(x.timeframe,8),bars:num(x.candle_count),reward:num(x.reward_points),at:stamp(x.generated_at)})),chart:{symbol,tf,source:chartSource,bars:data}});
  }catch(_){return send(res,503,{ok:false,error:"NEXUS_DATA_UNAVAILABLE"})}
 }
-module.exports=handler;module.exports._test={allowed,candidate,radar,num,clean};
+module.exports=handler;module.exports._test={allowed,candidate,radar,num,clean,labView};

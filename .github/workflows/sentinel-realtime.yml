@@ -19,4 +19,6 @@ jobs:
         run: |
           npm ci --ignore-scripts --no-audit --no-fund
           node --check worker/realtime/stream-worker.cjs
-          node --test tests/research-lab.test.mjs tests/research-core.test.mjs tests/minute-learning.test.mjs tests/stream-brain.test.cjs tests/data-resilience.test.cjs tests/external-research.test.cjs
+          node --check api/nexus.js
+          node --check nexus.js
+          node --test tests/nexus.test.cjs tests/m5-parity.test.mjs tests/research-lab.test.mjs tests/research-core.test.mjs tests/minute-learning.test.mjs tests/stream-brain.test.cjs tests/data-resilience.test.cjs tests/external-research.test.cjs

@@ -8,3 +8,5 @@ test("untrusted control characters removed",()=>{assert.equal(clean("a\u202eb\u2
 test("market data remains research only",()=>{const r=radar({markets:[{symbol:"BTCUSD",return_24h_pct:null}],links:[{a:"BTCUSD",b:"XAUUSD",same_hour:{n:60,r:0.5}}],execution_enabled:true});assert.equal(r.markets[0].return_24h_pct,null);assert.equal(r.links[0].same_hour.r,0.5);assert.equal(r.execution_enabled,false);assert.equal(radar(null),null)});
 
 test("numeric coercion rejects nonnumeric objects, arrays, booleans and whitespace",()=>{for(const x of [true,false,[],[1],{}," "])assert.equal(num(x),null);assert.equal(num("-1.2e-3"),-.0012)});
+
+test("research panel redacts secrets and cannot authorize execution",()=>{const {labView}=require("../api/nexus")._test;const x=labView({status:"LEARNING_ACTIVE",payload:{rows:[{symbol:"XAUUSD",samples:12,secret:"hidden"}]}},[],{payload:{execution_enabled:true,external:{unknown:{key:"secret"},coinbase:{status:"READY",secret:"key"}}}},[]);assert.equal(x.execution_enabled,false);assert.equal(x.minute.markets[0].secret,undefined);assert.equal(x.lab.providers.length,1);assert.equal(x.lab.providers[0].secret,undefined);});

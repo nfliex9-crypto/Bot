@@ -50,6 +50,21 @@ export function learn(rawState,bars){
  }
  return {model,observations};
 }
+export function compareM5(m1,m5,slot){
+ const by=new Map(m1.map(b=>[b.time,b])),reports=[];
+ for(const b of m5){if(b.time%(5*MIN)||b.time+5*MIN>slot)continue;
+  const g=Array.from({length:5},(_,i)=>by.get(b.time+i*MIN));if(g.some(x=>!x))continue;
+  const a={o:g[0].o,h:Math.max(...g.map(x=>x.h)),l:Math.min(...g.map(x=>x.l)),c:g.at(-1).c};
+  const max_bps=Math.max(...["o","h","l","c"].map(k=>Math.abs(a[k]-b[k])/b[k]*10000));
+  reports.push({minute:iso(b.time),max_bps,within_0_1bps:max_bps<=.1});
+ }return reports;
+}
+function normalizeM5(raw,slot){
+ if(raw?.coverage!=="complete"||raw.truncated===true||raw.timeBasis&&!/^utc$/i.test(raw.timeBasis)||!Array.isArray(raw.candles)||raw.candles.length>20)return [];
+ const bars=[];let last=-Infinity;
+ for(const x of raw.candles){const time=typeof x.timestamp==="number"?(x.timestamp<1e11?x.timestamp*1000:x.timestamp):Date.parse(x.timestamp??x.time),[o,h,l,c]=[x.open,x.high,x.low,x.close].map(v=>typeof v==="number"||typeof v==="string"&&v.trim()?Number(v):NaN);
+ if(!Number.isSafeInteger(time)||time%(5*MIN)||time<=last||time+5*MIN>slot||![o,h,l,c].every(finite)||l<=0||h<Math.max(o,c)||l>Math.min(o,c))return [];last=time;bars.push({time,o,h,l,c});}return bars;
+}
 async function sql(q,params=[]){
  const conn=process.env.STREAM_DATABASE_URL,u=new URL(conn);
  if(!u.hostname.endsWith(".neon.tech")||decodeURIComponent(u.username)!=="sentinel_stream_worker")throw Error("ISOLATED_ROLE_REQUIRED");
@@ -95,7 +110,18 @@ async function run(slot){
      const payload={p:pending.prob,reference:pending.close,target:slot,source_bar:pending.time,issued,horizon:"NEXT_CLOSE_NOT_TRADABLE_AT_OPEN",execution_enabled:false};
      try{const ins=await sql("INSERT INTO sentinel_stream.lab_forecasts(symbol,issued,target,payload) SELECT $1,$2,$3,$4::jsonb WHERE now()<$3::timestamptz+interval '10 seconds' ON CONFLICT DO NOTHING RETURNING symbol",[symbol,iso(issued),iso(slot),JSON.stringify(payload)]);prospective=ins.length===1;}catch(_){}
     }
-    return {symbol,status:"M1_READY",closed_bars:bars.length,new_bars:r.observations.length,samples:r.model.n,latest_bar:iso(bars.at(-1).time),age_ms:slot-bars.at(-1).time-MIN,prospective};
+    let parity_status=null;
+    if(priority.includes(symbol)&&new Date(slot).getUTCMinutes()%15===0){
+     try{
+      const end=Math.floor(slot/(5*MIN))*5*MIN,raw=await broker(token,"/v1/accounts/"+id+"/candles",{symbol,timeframe:"M5",from:iso(end-60*MIN),to:iso(end-1)});
+      const cached=await sql("SELECT minute,payload FROM sentinel_stream.m1_observations WHERE symbol=$1 AND minute>=$2 AND minute<$3 ORDER BY minute",[symbol,iso(end-60*MIN),iso(end)]);
+      const observed=cached.map(x=>{const p=typeof x.payload==="string"?JSON.parse(x.payload):x.payload;return {time:Date.parse(x.minute),o:p.open,h:p.high,l:p.low,c:p.close}}).filter(x=>[x.o,x.h,x.l,x.c].every(v=>finite(v)&&v>0));
+      const evidence=compareM5(observed,normalizeM5(raw,end),end);
+      if(evidence.length)await sql("INSERT INTO sentinel_stream.m5_parity(symbol,minute,max_bps,within_tolerance,observed_at) SELECT $1,x.minute,x.max_bps,x.within_0_1bps,now() FROM jsonb_to_recordset($2::jsonb) AS x(minute timestamptz,max_bps float,within_0_1bps boolean) ON CONFLICT(symbol,minute) DO NOTHING",[symbol,JSON.stringify(evidence)]);
+      parity_status={matched:evidence.length,within_tolerance:evidence.filter(x=>x.within_0_1bps).length,execution_enabled:false};
+     }catch(_){parity_status={status:"PARITY_UNAVAILABLE",execution_enabled:false};}
+    }
+    return {symbol,status:"M1_READY",closed_bars:bars.length,new_bars:r.observations.length,samples:r.model.n,latest_bar:iso(bars.at(-1).time),age_ms:slot-bars.at(-1).time-MIN,prospective,parity:parity_status};
    }catch(e){return {symbol,status:e?.message==="RATE_LIMITED"?"RATE_LIMITED":"READ_OR_STORAGE_FAILED"}}
   }));
   report={status:results.some(x=>x.status==="M1_READY")?"LEARNING_ACTIVE":"DATA_BLOCKED",rows:results,execution_enabled:false,orders_sent:0};
@@ -104,6 +130,7 @@ async function run(slot){
  // Limit storage without touching other services' data.
  if(new Date(slot).getUTCMinutes()===0)await sql("DELETE FROM sentinel_stream.m1_cycles WHERE slot<now()-interval '7 days'").catch(()=>[]);
  if(new Date(slot).getUTCMinutes()===0)await sql("DELETE FROM sentinel_stream.m1_observations WHERE minute<now()-interval '7 days'").catch(()=>[]);
+ if(new Date(slot).getUTCMinutes()===0)await sql("DELETE FROM sentinel_stream.m5_parity WHERE minute<now()-interval '30 days'").catch(()=>[]);
  return report;
 }
 export default {async fetch(req){
