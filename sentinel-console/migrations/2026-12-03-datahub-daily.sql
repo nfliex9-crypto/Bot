@@ -1,0 +1,1 @@
+CREATE TABLE IF NOT EXISTS sentinel_stream.datahub_daily_cycles(slot timestamptz PRIMARY KEY,status text NOT NULL,payload jsonb NOT NULL,finished_at timestamptz NOT NULL);
