@@ -1,0 +1,182 @@
+{
+  "source": "sentinel-ai-upgraded(3).zip; saved result evidence only; no historical backtest rerun",
+  "historical_broker": "Fusion Markets Demo",
+  "forward_broker": "MetaQuotes-Demo",
+  "v14_variants": 17,
+  "v14_survivors": 0,
+  "execution_enabled": false,
+  "policy": {
+    "historical_wf_min_r": 0.05,
+    "historical_wf_min_pf": 1.1,
+    "forward_min_closed": 20,
+    "forward_min_days": 10,
+    "forward_min_p_positive": 0.8,
+    "automatic_promotion": false,
+    "require_original_wf_holdout_pbo_dsr_costs": true
+  },
+  "candidates": [
+    {
+      "candidate": "A2:q=.05:maxday=1:small",
+      "status": "MODEL_ARTIFACT_REQUIRED",
+      "file": "research/v14/results/FINAL.json",
+      "config": {
+        "q": 0.05,
+        "maxday": 1,
+        "kind": "small"
+      },
+      "wf": {
+        "n": 501,
+        "mean_r": 0.029,
+        "pf": 1.06,
+        "stress_r": 0.004
+      },
+      "holdout": {
+        "n": 206,
+        "mean_r": 0.082,
+        "pf": 1.18
+      },
+      "dsr": 0.00021661971256349406,
+      "pbo": 0.06,
+      "passed": false,
+      "missing": [
+        "trained LightGBM booster",
+        "original M5 data and event pool"
+      ]
+    },
+    {
+      "candidate": "A1:q=.02:small",
+      "status": "MODEL_ARTIFACT_REQUIRED",
+      "file": "research/v14/results/FINAL.json",
+      "config": {
+        "q": 0.02,
+        "kind": "small",
+        "posthoc": true
+      },
+      "wf": {
+        "n": 759,
+        "mean_r": 0.013,
+        "pf": 1.05,
+        "stress_r": 0.002
+      },
+      "holdout": {
+        "n": 333,
+        "mean_r": 0.034,
+        "pf": 1.2
+      },
+      "passed": false
+    },
+    {
+      "candidate": "F3:H4:plain",
+      "status": "RESEARCH_ONLY",
+      "file": "research/v13/results/FINAL.json",
+      "config": {
+        "tf": "H4",
+        "n": 20,
+        "mult": 3,
+        "regime": "highvol"
+      },
+      "wf": {
+        "n": 208,
+        "mean_r": -0.077,
+        "pf": 0.81,
+        "stress_r": -0.091
+      },
+      "holdout": {
+        "n": 120,
+        "mean_r": 0.097,
+        "pf": 1.28
+      },
+      "pbo": 0.16666666666666666,
+      "passed": false
+    },
+    {
+      "candidate": "F3b:gated",
+      "status": "RESEARCH_ONLY",
+      "file": "research/v13/results/FINAL.json",
+      "config": {
+        "tf": "H4",
+        "n": 20,
+        "mult": 3,
+        "regime": "none",
+        "symbols": [
+          "USDJPY",
+          "XAUUSD"
+        ]
+      },
+      "wf": {
+        "n": 122,
+        "mean_r": -0.044,
+        "pf": 0.88,
+        "stress_r": -0.049
+      },
+      "holdout": {
+        "n": 89,
+        "mean_r": 0.147,
+        "pf": 1.42
+      },
+      "pbo": 0.5674603174603174,
+      "passed": false
+    },
+    {
+      "candidate": "F7:XS:plain",
+      "status": "RESEARCH_ONLY",
+      "file": "research/v13/results/FINAL.json",
+      "config": {
+        "kind": "XS",
+        "L": 126,
+        "top": 1
+      },
+      "wf": {
+        "n": 412,
+        "mean_r": -0.028,
+        "pf": 0.85,
+        "stress_r": -0.037
+      },
+      "holdout": {
+        "n": 104,
+        "mean_r": 0.039,
+        "pf": 1.25
+      },
+      "pbo": 0.31746031746031744,
+      "passed": false
+    },
+    {
+      "candidate": "F5b",
+      "status": "REJECTED",
+      "file": "research/v13/results/FINAL.json",
+      "config": {
+        "uni": "XAUJPY",
+        "split": 14,
+        "end": 20,
+        "strength": 0,
+        "exit": "trail"
+      },
+      "wf": {
+        "n": 1160,
+        "mean_r": 0.039,
+        "pf": 1.16,
+        "stress_r": 0.033
+      },
+      "holdout": {
+        "n": 512,
+        "mean_r": -0.012,
+        "pf": 0.95
+      },
+      "pbo": 0.5793650793650794,
+      "passed": false
+    },
+    {
+      "candidate": "A3:bandit",
+      "status": "REJECTED",
+      "file": "research/v14/results/A3b_fixed_posthoc.json",
+      "wf": {
+        "mean_r": -0.037
+      },
+      "holdout": {
+        "mean_r": -0.089
+      },
+      "posthoc": true,
+      "passed": false
+    }
+  ]
+}
