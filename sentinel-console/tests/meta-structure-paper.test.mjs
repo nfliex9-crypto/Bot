@@ -1,0 +1,9 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {normalize,replay,setup} from '../worker/realtime/meta-structure-paper.mjs';
+const t=Date.parse('2026-12-03T22:00:00Z'),f=300000,p={side:1,entry_at:new Date(t).toISOString(),reference:100,stop:98,target:104,atr:2,tick:.1,tick_value_eur:1,volume:2,cost_price_proxy:.2,risk_budget_eur:60,max_bars:12};
+const bar=(i,o,h,l,c)=>({t:t+i*f,o,h,l,c});
+test('stop first on ambiguous candles; PnL explicitly simulated',()=>{const r=replay(p,[bar(0,100,105,97,103)],t+f);assert.equal(r.status,'CLOSED');assert.equal(r.reason,'STOP_FIRST_AMBIGUOUS');assert.equal(r.execution_enabled,false);assert.equal(r.net_eur_proxy,-44);});
+test('gap entry does not increase risk',()=>assert.equal(replay(p,[bar(0,102,105,101,103)],t+f).status,'SKIPPED'));
+test('missing bars freeze instead of inventing outcome',()=>{assert.equal(replay(p,[],t+f).status,'PENDING');assert.equal(replay(p,[],t+3*f).status,'DATA_GAP');});
+test('momentum failure exits on subsequent open, not same bar close',()=>{const plan={...p,stop:96,target:null,risk_budget_eur:100};const a=[bar(0,100,101,99,100.8),bar(1,100.8,101,99,100),bar(2,100,100.1,98,98.5)];assert.equal(replay(plan,a,t+3*f).status,'OPEN');const r=replay(plan,[...a,bar(3,98.3,99,97,98)],t+4*f);assert.equal(r.reason,'MOMENTUM_FAILURE_NEXT_OPEN');assert.equal(r.exit_price,98.3);});
+test('short stops and targets mirror long',()=>{const r=replay({...p,side:-1,stop:102,target:96},[bar(0,100,103,95,97)],t+f);assert.equal(r.reason,'STOP_FIRST_AMBIGUOUS');assert.equal(r.exit_price,102);});
+test('unclosed or unavailable bars not usable',()=>{const rows=[{bar_time:new Date(t).toISOString(),fetched_at:new Date(t+f).toISOString(),open:100,high:101,low:99,close:100}];assert.equal(normalize(rows,f,t+f-1).length,0);assert.equal(normalize(rows,f,t+f).length,1);assert.equal(setup([],[],[],{},t,2,3000),null);});

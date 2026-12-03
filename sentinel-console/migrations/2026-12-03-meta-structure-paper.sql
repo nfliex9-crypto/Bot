@@ -1,0 +1,4 @@
+CREATE TABLE IF NOT EXISTS sentinel_stream.meta_paper_positions(id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,symbol text NOT NULL,issued_at timestamptz NOT NULL,entry_at timestamptz NOT NULL,status text NOT NULL CHECK(status IN ('PENDING','OPEN','CLOSED','SKIPPED','DATA_GAP')),plan jsonb NOT NULL,outcome jsonb,updated_at timestamptz NOT NULL DEFAULT now(),CHECK(issued_at<entry_at),CHECK(plan->>'execution_enabled'='false'),UNIQUE(symbol,entry_at));
+CREATE UNIQUE INDEX IF NOT EXISTS meta_paper_single_active ON sentinel_stream.meta_paper_positions((1)) WHERE status IN ('PENDING','OPEN','DATA_GAP');
+GRANT SELECT,INSERT,UPDATE ON sentinel_stream.meta_paper_positions TO sentinel_stream_worker;
+REVOKE DELETE,TRUNCATE ON sentinel_stream.meta_paper_positions FROM sentinel_stream_worker,PUBLIC;
