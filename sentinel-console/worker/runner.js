@@ -6,6 +6,7 @@ const {fingerprint}=require("../brain/provenance.js");
 const factory=require("../brain/strategy-factory.js");
 const {researchRadar}=require("../brain/research-radar.js");
 const {refreshPublic}=require("../brain/public-feed.js");
+const {refreshExternalResearch}=require("./cloud-trader/external-research.js");
 const broker=require("../brain/broker-ingestion.js");
 const {recordBrokerHypotheses}=require("../brain/broker-hypotheses.js");
 const {recordQuote}=require("../brain/quote-observer.js");
@@ -251,6 +252,16 @@ async function researchCycle(sql,{now=new Date(),fetcher=fetchJSON}={}){
     }));
     notes.quotes=observations;
     notes.quote=observations.find(x=>x.status==="OBSERVED")||observations[0]||null;
+    // One independently mapped metal/FX market per existing research cycle.
+    // External reads run only with explicitly configured keys and never execute.
+    if(process.env.OANDA_PRACTICE_TOKEN||process.env.TWELVE_DATA_API_KEY){
+      const extMarkets=symbols.filter(s=>["XAUUSD","XAGUSD","GBPUSD","USDJPY","AUDUSD","USDCAD","USDCHF","EURGBP"].includes(s));
+      const symbol=extMarkets[Math.floor(now.getTime()/900000)%Math.max(1,extMarkets.length)];
+      if(symbol)try{
+        const cached=(await cacheBars(sql,demo.id,symbol,"M15")).slice(-120).map(b=>({...b,time:b.timestamp}));
+        notes.external_market=await refreshExternalResearch(sql,symbol,"M15",cached,{now:now.getTime()});
+      }catch(_){notes.external_market={status:"RESEARCH_UNAVAILABLE",execution_enabled:false}}
+    }else notes.external_market={status:"NO_EXTERNAL_CREDENTIALS",execution_enabled:false};
     // The broker-import queue can be idle while cached M15 is researchable.
     // Rotate one market per 15-minute research slot, with no broker writes.
     const laboratorySymbol=eligible[Math.floor(now.getUTCMinutes()/15)%Math.max(1,eligible.length)];

@@ -52,4 +52,27 @@ async function crossCheck(symbol,tf,broker,options={}){
  const now=options.now??Date.now();const ext=await readExternal(symbol,tf,{...options,now});
  return {status:ext.status,execution_enabled:false,feeds:ext.feeds.map(x=>({provider:x.provider,status:x.status,bars:x.bars.length,comparison:x.status==="READY_RESEARCH_ONLY"?compareClosed(broker,x.bars,PERIOD[tf],now):null}))};
 }
-module.exports={normalize,readExternal,crossCheck};
+// Keep external OHLC in its own existing provider-keyed research table.
+// No writes to broker candles, strategies, authorizations, or order tables.
+async function refreshExternalResearch(sql,symbol,tf,broker,options={}){
+ const now=options.now??Date.now();
+ const ext=await readExternal(symbol,tf,{...options,now});
+ const feeds=[];
+ for(const x of ext.feeds){
+  const report={provider:x.provider,status:x.status,bars:x.bars.length,stored:false,comparison:x.status==="READY_RESEARCH_ONLY"?compareClosed(broker,x.bars,PERIOD[tf],now):null};
+  if(x.status==="READY_RESEARCH_ONLY"){
+   const payload=JSON.stringify(x.bars.map(b=>({t:new Date(b.time).toISOString(),o:b.open,h:b.high,l:b.low,c:b.close})));
+   try{
+    await sql`INSERT INTO sentinel_autonomy_public_candles
+     (provider,symbol,timeframe,bar_time,open,high,low,close)
+     SELECT ${x.provider},${symbol},${tf},r.t,r.o,r.h,r.l,r.c
+     FROM jsonb_to_recordset(${payload}::jsonb) AS r(t timestamptz,o numeric,h numeric,l numeric,c numeric)
+     ON CONFLICT(provider,symbol,timeframe,bar_time) DO UPDATE SET open=EXCLUDED.open,high=EXCLUDED.high,low=EXCLUDED.low,close=EXCLUDED.close,fetched_at=NOW()`;
+    report.stored=true;
+   }catch(_){report.status="RESEARCH_STORAGE_FAILED"}
+  }
+  feeds.push(report);
+ }
+ return {status:ext.status,symbol,timeframe:tf,feeds,execution_enabled:false};
+}
+module.exports={normalize,readExternal,crossCheck,refreshExternalResearch};
