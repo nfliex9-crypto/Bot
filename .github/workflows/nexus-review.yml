@@ -23,8 +23,8 @@ jobs:
           node --check nexus.js
           node --check api/nexus.js
           node --test tests/nexus.test.cjs tests/nexus-evidence.test.cjs
-          node --check worker/cloud-trader/neon-shadow-nexus-v3.mjs
-          node --test tests/nexus-stream-diagnostics.test.mjs tests/nexus-cache.test.mjs tests/cross-market-v1.test.mjs tests/cloud-reconciliation-v2.test.mjs tests/cloud-tick-proof.test.mjs
+          node --check worker/cloud-trader/neon-shadow-v11.mjs
+          node --test tests/v11-cloud-parity.test.mjs tests/nexus-stream-diagnostics.test.mjs tests/nexus-cache.test.mjs tests/cross-market-v1.test.mjs tests/cloud-reconciliation-v2.test.mjs tests/cloud-tick-proof.test.mjs
       - working-directory: sentinel-console
         run: |
           npx --no-install playwright install --with-deps chromium
