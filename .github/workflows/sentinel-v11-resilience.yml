@@ -23,3 +23,27 @@ jobs:
           node --check worker/cloud-trader/runner.js
           node --test tests/data-resilience.test.cjs tests/external-research.test.cjs tests/cloud-trader.test.cjs tests/data-canary.test.mjs
           node --test tests/v11-smart-market.test.mjs tests/v11-cloud-parity.test.mjs tests/nexus-stream-diagnostics.test.mjs tests/nexus-cache.test.mjs tests/cross-market-v1.test.mjs tests/cloud-reconciliation-v2.test.mjs tests/cloud-tick-proof.test.mjs
+      - name: Build and verify isolated Neon bundle
+        working-directory: sentinel-console
+        run: |
+          set -euo pipefail
+          npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund esbuild@0.25.12
+          mkdir -p /tmp/sentinel-v11-bundle
+          ./node_modules/.bin/esbuild worker/neon-entry-bundle.mjs --bundle --platform=node --target=node24 --format=esm --banner:js='import { createRequire } from "node:module"; const require = createRequire(import.meta.url);' --outfile=/tmp/sentinel-v11-bundle/index.mjs
+          node --check /tmp/sentinel-v11-bundle/index.mjs
+          node --input-type=module -e '
+            const m=await import("file:///tmp/sentinel-v11-bundle/index.mjs");
+            if(typeof m.default?.fetch!=="function") throw Error("INVALID_EXPORT");
+            const get=await m.default.fetch(new Request("https://test.invalid"));
+            const post=await m.default.fetch(new Request("https://test.invalid",{method:"POST",body:"{}"}));
+            if(get.status!==405||post.status!==401)throw Error("AUTH_SMOKE_FAILED");
+            console.log("NEON_BUNDLE_IMPORT_AND_AUTH_SMOKE_SUCCESS");
+          '
+          (cd /tmp/sentinel-v11-bundle && zip -q /tmp/sentinel-v11-resilience.zip index.mjs)
+          sha256sum /tmp/sentinel-v11-resilience.zip
+      - name: Upload tested bundle (no deployment)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: sentinel-v11-resilience-neon
+          path: /tmp/sentinel-v11-resilience.zip
+          retention-days: 7
