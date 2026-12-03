@@ -1,0 +1,6 @@
+CREATE TABLE IF NOT EXISTS sentinel_stream.lab_cycles(slot timestamptz PRIMARY KEY,status text NOT NULL,payload jsonb,finished_at timestamptz);
+CREATE TABLE IF NOT EXISTS sentinel_stream.lab_forecasts(symbol text NOT NULL,issued timestamptz NOT NULL,target timestamptz NOT NULL,payload jsonb NOT NULL,status text NOT NULL DEFAULT 'PENDING',outcome jsonb,PRIMARY KEY(symbol,issued));
+CREATE TABLE IF NOT EXISTS sentinel_stream.lab_trials(symbol text NOT NULL,candidate text NOT NULL,issued timestamptz NOT NULL,entry_at timestamptz NOT NULL,spec jsonb NOT NULL,payload jsonb NOT NULL,status text NOT NULL DEFAULT 'PENDING',outcome jsonb,PRIMARY KEY(symbol,candidate,issued));
+CREATE TABLE IF NOT EXISTS sentinel_stream.lab_summary(id integer PRIMARY KEY CHECK(id=1),observed_at timestamptz NOT NULL,payload jsonb NOT NULL);
+CREATE TABLE IF NOT EXISTS sentinel_stream.external_context(provider text NOT NULL,observed_at timestamptz NOT NULL,payload jsonb NOT NULL,PRIMARY KEY(provider,observed_at));
+GRANT SELECT,INSERT,UPDATE,DELETE ON sentinel_stream.lab_cycles,sentinel_stream.lab_forecasts,sentinel_stream.lab_trials,sentinel_stream.lab_summary,sentinel_stream.external_context TO sentinel_stream_worker;
