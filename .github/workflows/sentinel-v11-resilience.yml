@@ -21,5 +21,5 @@ jobs:
           npm ci --ignore-scripts --no-audit --no-fund
           node --check worker/runner.js
           node --check worker/cloud-trader/runner.js
-          node --test tests/data-resilience.test.cjs tests/external-research.test.cjs tests/cloud-trader.test.cjs
+          node --test tests/data-resilience.test.cjs tests/external-research.test.cjs tests/cloud-trader.test.cjs tests/data-canary.test.mjs
           node --test tests/v11-smart-market.test.mjs tests/v11-cloud-parity.test.mjs tests/nexus-stream-diagnostics.test.mjs tests/nexus-cache.test.mjs tests/cross-market-v1.test.mjs tests/cloud-reconciliation-v2.test.mjs tests/cloud-tick-proof.test.mjs
