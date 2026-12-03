@@ -1,0 +1,6 @@
+# Sentinel V11 data resilience — isolated development
+Base commit cae25ab3569d5c0c612d98354d263210dec25b4c matches V11_FAST_M5_M15_TRIAL source naming; deployed bundle hash not independently retrieved.
+- Broker data: retry empty/stale/failed M5/M15, then derive closed complete M5 from M1 or M15 from M5, same account/symbol only. No invented spread or missing bars. Existing authorization, quote, contract, daily risk and position gates untouched.
+- Independent read-only adapters: OANDA practice and Twelve Data, only explicit mapped metals/FX. External quotes never replace broker order price or contract data. No automatic promotion, orders or paid plans. Index CFDs require separately verified equivalent instrument IDs and access; no futures/index/CFD alias guessing.
+- External adapters require OANDA_PRACTICE_TOKEN and/or TWELVE_DATA_API_KEY in an isolated research environment. They are not wired into the live scheduled runner, to avoid impacting its deadline. Existing production key presence has not been established.
+- Run node --test tests/data-resilience.test.cjs tests/external-research.test.cjs tests/cloud-trader.test.cjs from sentinel-console. Validate broker M1 coverage and request latency on demo before deploying. Record feed diagnostics and independent research results before any strategy promotion. No claims of profitability.
