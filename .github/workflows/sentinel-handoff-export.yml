@@ -1,0 +1,56 @@
+name: Sentinel source handoff
+on:
+  push:
+    branches: [sentinel-handoff-20261203]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  export:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Export tracked source only
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/sentinel-handoff
+          git archive HEAD | tar -x -C /tmp/sentinel-handoff
+          rm -f /tmp/sentinel-handoff/project.zip /tmp/sentinel-handoff/project_export.zip /tmp/sentinel-handoff/project_review_package.zip
+          python3 - <<'PY'
+          from pathlib import Path
+          import re, hashlib, json
+          root = Path('/tmp/sentinel-handoff')
+          # Basic high-confidence secret signatures; do not print secret content.
+          patterns = [
+            re.compile(r'-----BEGIN (?:RSA |EC |OPENSSH |DSA |ENCRYPTED )?PRIVATE KEY-----'),
+            re.compile(r'\b(?:ghp_|gho_|ghu_|ghs_|ghr_)[A-Za-z0-9]{30,}\b'),
+            re.compile(r'\bgithub_pat_[A-Za-z0-9_]{40,}\b'),
+            re.compile(r'\bAKIA[0-9A-Z]{16}\b'),
+            re.compile(r'\bsk-(?:proj-|svcacct-)?[A-Za-z0-9_-]{35,}\b'),
+            re.compile(r'postgres(?:ql)?://[^\s:/@]+:[^\s/@]+@[^\s/]*\.neon\.tech', re.I),
+          ]
+          blocked = []
+          manifest = []
+          for f in sorted(root.rglob('*')):
+              if not f.is_file(): continue
+              rel = f.relative_to(root).as_posix()
+              if (f.name.startswith('.env') and f.name != '.env.example') or f.suffix.lower() in {'.pem','.key','.pfx','.p12','.sqlite','.db','.zip'}:
+                  blocked.append(rel); continue
+              data = f.read_bytes()
+              if any(p.search(data.decode('utf-8',errors='ignore')) for p in patterns):
+                  blocked.append(rel); continue
+              manifest.append({'path':rel,'bytes':len(data),'sha256':hashlib.sha256(data).hexdigest()})
+          if blocked:
+              raise SystemExit('Export blocked: review possible credentials in paths only: '+', '.join(blocked))
+          (root/'HANDOFF'/'manifest.json').write_text(json.dumps({'files':manifest},indent=2)+'\n')
+          print('Exported',len(manifest),'tracked source/handoff files; basic secret-pattern check passed.')
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Sentinel-AI-full-source-handoff-2026-12-03
+          path: /tmp/sentinel-handoff/
+          include-hidden-files: true
+          retention-days: 30

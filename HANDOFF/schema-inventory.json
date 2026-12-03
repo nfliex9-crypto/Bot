@@ -1,0 +1,2400 @@
+{
+  "captured_at": "2026-12-03",
+  "scope": "table/column metadata only; no data or credentials",
+  "tables": [
+    {
+      "table_schema": "public",
+      "table_name": "sentinel_autonomy_broker_hypotheses",
+      "columns": [
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "dataset_id",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "account_id",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "symbol",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "timeframe",
+          "nullable": "NO"
+        },
+        {
+          "udt": "int4",
+          "type": "integer",
+          "column": "candle_count",
+          "nullable": "NO"
+        },
+        {
+          "udt": "numeric",
+          "type": "numeric",
+          "column": "missing_spread_ratio",
+          "nullable": "NO"
+        },
+        {
+          "udt": "jsonb",
+          "type": "jsonb",
+          "column": "assumptions",
+          "nullable": "NO"
+        },
+        {
+          "udt": "jsonb",
+          "type": "jsonb",
+          "column": "analysis",
+          "nullable": "NO"
+        },
+        {
+          "udt": "timestamptz",
+          "type": "timestamp with time zone",
+          "column": "generated_at",
+          "nullable": "NO"
+        },
+        {
+          "udt": "int4",
+          "type": "integer",
+          "column": "reward_points",
+          "nullable": "NO"
+        },
+        {
+          "udt": "bool",
+          "type": "boolean",
+          "column": "execution_enabled",
+          "nullable": "NO"
+        }
+      ]
+    },
+    {
+      "table_schema": "public",
+      "table_name": "sentinel_autonomy_candidates",
+      "columns": [
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "candidate_id",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "account_id",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "symbol",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "timeframe",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "family",
+          "nullable": "NO"
+        },
+        {
+          "udt": "jsonb",
+          "type": "jsonb",
+          "column": "spec",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "status",
+          "nullable": "NO"
+        },
+        {
+          "udt": "jsonb",
+          "type": "jsonb",
+          "column": "metrics",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "dataset_id",
+          "nullable": "NO"
+        },
+        {
+          "udt": "int4",
+          "type": "integer",
+          "column": "reward_points",
+          "nullable": "NO"
+        },
+        {
+          "udt": "int4",
+          "type": "integer",
+          "column": "evaluated_cycles",
+          "nullable": "NO"
+        },
+        {
+          "udt": "timestamptz",
+          "type": "timestamp with time zone",
+          "column": "created_at",
+          "nullable": "NO"
+        },
+        {
+          "udt": "timestamptz",
+          "type": "timestamp with time zone",
+          "column": "last_evaluated_at",
+          "nullable": "NO"
+        },
+        {
+          "udt": "timestamptz",
+          "type": "timestamp with time zone",
+          "column": "last_reward_at",
+          "nullable": "YES"
+        }
+      ]
+    },
+    {
+      "table_schema": "public",
+      "table_name": "sentinel_autonomy_cycles",
+      "columns": [
+        {
+          "udt": "uuid",
+          "type": "uuid",
+          "column": "cycle_id",
+          "nullable": "NO"
+        },
+        {
+          "udt": "timestamptz",
+          "type": "timestamp with time zone",
+          "column": "started_at",
+          "nullable": "NO"
+        },
+        {
+          "udt": "timestamptz",
+          "type": "timestamp with time zone",
+          "column": "finished_at",
+          "nullable": "YES"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "status",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "account_id",
+          "nullable": "YES"
+        },
+        {
+          "udt": "jsonb",
+          "type": "jsonb",
+          "column": "markets_checked",
+          "nullable": "NO"
+        },
+        {
+          "udt": "jsonb",
+          "type": "jsonb",
+          "column": "totals",
+          "nullable": "NO"
+        },
+        {
+          "udt": "jsonb",
+          "type": "jsonb",
+          "column": "notes",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "error_code",
+          "nullable": "YES"
+        }
+      ]
+    },
+    {
+      "table_schema": "public",
+      "table_name": "sentinel_autonomy_import_attempts",
+      "columns": [
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "account_id",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "symbol",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "timeframe",
+          "nullable": "NO"
+        },
+        {
+          "udt": "timestamptz",
+          "type": "timestamp with time zone",
+          "column": "attempted_at",
+          "nullable": "NO"
+        },
+        {
+          "udt": "timestamptz",
+          "type": "timestamp with time zone",
+          "column": "last_success_at",
+          "nullable": "YES"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "status",
+          "nullable": "NO"
+        },
+        {
+          "udt": "int4",
+          "type": "integer",
+          "column": "provider_rows",
+          "nullable": "YES"
+        },
+        {
+          "udt": "int4",
+          "type": "integer",
+          "column": "stored_rows",
+          "nullable": "YES"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "coverage",
+          "nullable": "YES"
+        },
+        {
+          "udt": "numeric",
+          "type": "numeric",
+          "column": "missing_spread_ratio",
+          "nullable": "YES"
+        },
+        {
+          "udt": "int4",
+          "type": "integer",
+          "column": "open_bar_excluded",
+          "nullable": "YES"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "error_code",
+          "nullable": "YES"
+        }
+      ]
+    },
+    {
+      "table_schema": "public",
+      "table_name": "sentinel_autonomy_papers",
+      "columns": [
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "doi",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "title",
+          "nullable": "NO"
+        },
+        {
+          "udt": "int4",
+          "type": "integer",
+          "column": "published_year",
+          "nullable": "YES"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "topic",
+          "nullable": "YES"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "source_url",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "source_kind",
+          "nullable": "NO"
+        },
+        {
+          "udt": "timestamptz",
+          "type": "timestamp with time zone",
+          "column": "first_seen_at",
+          "nullable": "NO"
+        },
+        {
+          "udt": "timestamptz",
+          "type": "timestamp with time zone",
+          "column": "last_seen_at",
+          "nullable": "NO"
+        }
+      ]
+    },
+    {
+      "table_schema": "public",
+      "table_name": "sentinel_autonomy_public_candles",
+      "columns": [
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "provider",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "symbol",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "timeframe",
+          "nullable": "NO"
+        },
+        {
+          "udt": "timestamptz",
+          "type": "timestamp with time zone",
+          "column": "bar_time",
+          "nullable": "NO"
+        },
+        {
+          "udt": "numeric",
+          "type": "numeric",
+          "column": "open",
+          "nullable": "NO"
+        },
+        {
+          "udt": "numeric",
+          "type": "numeric",
+          "column": "high",
+          "nullable": "NO"
+        },
+        {
+          "udt": "numeric",
+          "type": "numeric",
+          "column": "low",
+          "nullable": "NO"
+        },
+        {
+          "udt": "numeric",
+          "type": "numeric",
+          "column": "close",
+          "nullable": "NO"
+        },
+        {
+          "udt": "numeric",
+          "type": "numeric",
+          "column": "volume",
+          "nullable": "YES"
+        },
+        {
+          "udt": "timestamptz",
+          "type": "timestamp with time zone",
+          "column": "fetched_at",
+          "nullable": "NO"
+        }
+      ]
+    },
+    {
+      "table_schema": "public",
+      "table_name": "sentinel_autonomy_public_hypotheses",
+      "columns": [
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "dataset_id",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "provider",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "symbol",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "timeframe",
+          "nullable": "NO"
+        },
+        {
+          "udt": "int4",
+          "type": "integer",
+          "column": "candle_count",
+          "nullable": "NO"
+        },
+        {
+          "udt": "jsonb",
+          "type": "jsonb",
+          "column": "analysis",
+          "nullable": "NO"
+        },
+        {
+          "udt": "timestamptz",
+          "type": "timestamp with time zone",
+          "column": "created_at",
+          "nullable": "NO"
+        },
+        {
+          "udt": "bool",
+          "type": "boolean",
+          "column": "source_is_broker_verified",
+          "nullable": "NO"
+        }
+      ]
+    },
+    {
+      "table_schema": "public",
+      "table_name": "sentinel_autonomy_spread_observations",
+      "columns": [
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "account_id",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "symbol",
+          "nullable": "NO"
+        },
+        {
+          "udt": "timestamptz",
+          "type": "timestamp with time zone",
+          "column": "observed_at",
+          "nullable": "NO"
+        },
+        {
+          "udt": "numeric",
+          "type": "numeric",
+          "column": "bid",
+          "nullable": "NO"
+        },
+        {
+          "udt": "numeric",
+          "type": "numeric",
+          "column": "ask",
+          "nullable": "NO"
+        },
+        {
+          "udt": "numeric",
+          "type": "numeric",
+          "column": "spread",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "source",
+          "nullable": "NO"
+        }
+      ]
+    },
+    {
+      "table_schema": "public",
+      "table_name": "sentinel_autonomy_worker_state",
+      "columns": [
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "worker_name",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "lease_owner",
+          "nullable": "YES"
+        },
+        {
+          "udt": "timestamptz",
+          "type": "timestamp with time zone",
+          "column": "lease_expires_at",
+          "nullable": "YES"
+        },
+        {
+          "udt": "timestamptz",
+          "type": "timestamp with time zone",
+          "column": "last_heartbeat_at",
+          "nullable": "YES"
+        },
+        {
+          "udt": "timestamptz",
+          "type": "timestamp with time zone",
+          "column": "last_success_at",
+          "nullable": "YES"
+        },
+        {
+          "udt": "uuid",
+          "type": "uuid",
+          "column": "last_cycle_id",
+          "nullable": "YES"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "status",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "last_error",
+          "nullable": "YES"
+        },
+        {
+          "udt": "timestamptz",
+          "type": "timestamp with time zone",
+          "column": "updated_at",
+          "nullable": "NO"
+        }
+      ]
+    },
+    {
+      "table_schema": "public",
+      "table_name": "sentinel_brain_candles",
+      "columns": [
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "account_id",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "symbol",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "timeframe",
+          "nullable": "NO"
+        },
+        {
+          "udt": "timestamptz",
+          "type": "timestamp with time zone",
+          "column": "bar_time",
+          "nullable": "NO"
+        },
+        {
+          "udt": "numeric",
+          "type": "numeric",
+          "column": "open",
+          "nullable": "NO"
+        },
+        {
+          "udt": "numeric",
+          "type": "numeric",
+          "column": "high",
+          "nullable": "NO"
+        },
+        {
+          "udt": "numeric",
+          "type": "numeric",
+          "column": "low",
+          "nullable": "NO"
+        },
+        {
+          "udt": "numeric",
+          "type": "numeric",
+          "column": "close",
+          "nullable": "NO"
+        },
+        {
+          "udt": "numeric",
+          "type": "numeric",
+          "column": "spread",
+          "nullable": "YES"
+        },
+        {
+          "udt": "numeric",
+          "type": "numeric",
+          "column": "tick_volume",
+          "nullable": "YES"
+        },
+        {
+          "udt": "timestamptz",
+          "type": "timestamp with time zone",
+          "column": "fetched_at",
+          "nullable": "NO"
+        }
+      ]
+    },
+    {
+      "table_schema": "public",
+      "table_name": "sentinel_brain_imports",
+      "columns": [
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "account_id",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "symbol",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "timeframe",
+          "nullable": "NO"
+        },
+        {
+          "udt": "int4",
+          "type": "integer",
+          "column": "requested_hours",
+          "nullable": "NO"
+        },
+        {
+          "udt": "int4",
+          "type": "integer",
+          "column": "provider_count",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "coverage",
+          "nullable": "NO"
+        },
+        {
+          "udt": "bool",
+          "type": "boolean",
+          "column": "truncated",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "stop_reason",
+          "nullable": "YES"
+        },
+        {
+          "udt": "timestamptz",
+          "type": "timestamp with time zone",
+          "column": "imported_at",
+          "nullable": "NO"
+        }
+      ]
+    },
+    {
+      "table_schema": "public",
+      "table_name": "sentinel_brain_order_tags",
+      "columns": [
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "account_id",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "ticket",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "symbol",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "strategy_id",
+          "nullable": "NO"
+        },
+        {
+          "udt": "numeric",
+          "type": "numeric",
+          "column": "risk_amount",
+          "nullable": "NO"
+        },
+        {
+          "udt": "timestamptz",
+          "type": "timestamp with time zone",
+          "column": "recorded_at",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "source",
+          "nullable": "NO"
+        }
+      ]
+    },
+    {
+      "table_schema": "public",
+      "table_name": "sentinel_brain_runs",
+      "columns": [
+        {
+          "udt": "uuid",
+          "type": "uuid",
+          "column": "id",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "account_id",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "symbol",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "timeframe",
+          "nullable": "NO"
+        },
+        {
+          "udt": "int4",
+          "type": "integer",
+          "column": "candles_used",
+          "nullable": "NO"
+        },
+        {
+          "udt": "int4",
+          "type": "integer",
+          "column": "historical_trades_seen",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "coverage",
+          "nullable": "NO"
+        },
+        {
+          "udt": "jsonb",
+          "type": "jsonb",
+          "column": "data_quality",
+          "nullable": "NO"
+        },
+        {
+          "udt": "jsonb",
+          "type": "jsonb",
+          "column": "analysis",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "version",
+          "nullable": "NO"
+        },
+        {
+          "udt": "timestamptz",
+          "type": "timestamp with time zone",
+          "column": "created_at",
+          "nullable": "NO"
+        }
+      ]
+    },
+    {
+      "table_schema": "public",
+      "table_name": "sentinel_brain_trades",
+      "columns": [
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "account_id",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "ticket",
+          "nullable": "NO"
+        },
+        {
+          "udt": "timestamptz",
+          "type": "timestamp with time zone",
+          "column": "close_time",
+          "nullable": "NO"
+        },
+        {
+          "udt": "timestamptz",
+          "type": "timestamp with time zone",
+          "column": "open_time",
+          "nullable": "YES"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "symbol",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "side",
+          "nullable": "YES"
+        },
+        {
+          "udt": "numeric",
+          "type": "numeric",
+          "column": "volume",
+          "nullable": "YES"
+        },
+        {
+          "udt": "numeric",
+          "type": "numeric",
+          "column": "open_price",
+          "nullable": "YES"
+        },
+        {
+          "udt": "numeric",
+          "type": "numeric",
+          "column": "close_price",
+          "nullable": "YES"
+        },
+        {
+          "udt": "numeric",
+          "type": "numeric",
+          "column": "broker_profit",
+          "nullable": "YES"
+        },
+        {
+          "udt": "numeric",
+          "type": "numeric",
+          "column": "swap",
+          "nullable": "YES"
+        },
+        {
+          "udt": "numeric",
+          "type": "numeric",
+          "column": "commission",
+          "nullable": "YES"
+        },
+        {
+          "udt": "bool",
+          "type": "boolean",
+          "column": "complete",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "strategy_id",
+          "nullable": "YES"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "attribution",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "source",
+          "nullable": "NO"
+        },
+        {
+          "udt": "timestamptz",
+          "type": "timestamp with time zone",
+          "column": "imported_at",
+          "nullable": "NO"
+        },
+        {
+          "udt": "numeric",
+          "type": "numeric",
+          "column": "risk_amount",
+          "nullable": "YES"
+        },
+        {
+          "udt": "timestamptz",
+          "type": "timestamp with time zone",
+          "column": "tagged_at",
+          "nullable": "YES"
+        }
+      ]
+    },
+    {
+      "table_schema": "public",
+      "table_name": "sentinel_cloud_strategy_weekly",
+      "columns": [
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "account_id",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "symbol",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "family",
+          "nullable": "NO"
+        },
+        {
+          "udt": "date",
+          "type": "date",
+          "column": "week_start",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "status",
+          "nullable": "NO"
+        },
+        {
+          "udt": "int2",
+          "type": "smallint",
+          "column": "priority",
+          "nullable": "NO"
+        },
+        {
+          "udt": "int4",
+          "type": "integer",
+          "column": "week_trades",
+          "nullable": "NO"
+        },
+        {
+          "udt": "numeric",
+          "type": "numeric",
+          "column": "week_net",
+          "nullable": "NO"
+        },
+        {
+          "udt": "int4",
+          "type": "integer",
+          "column": "rolling_trades",
+          "nullable": "NO"
+        },
+        {
+          "udt": "numeric",
+          "type": "numeric",
+          "column": "rolling_net",
+          "nullable": "NO"
+        },
+        {
+          "udt": "jsonb",
+          "type": "jsonb",
+          "column": "evidence",
+          "nullable": "NO"
+        },
+        {
+          "udt": "timestamptz",
+          "type": "timestamp with time zone",
+          "column": "evaluated_at",
+          "nullable": "NO"
+        }
+      ]
+    },
+    {
+      "table_schema": "public",
+      "table_name": "sentinel_cloud_trader_authorizations",
+      "columns": [
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "account_id",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "expected_last4",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "expected_server",
+          "nullable": "NO"
+        },
+        {
+          "udt": "bool",
+          "type": "boolean",
+          "column": "enabled",
+          "nullable": "NO"
+        },
+        {
+          "udt": "timestamptz",
+          "type": "timestamp with time zone",
+          "column": "expires_at",
+          "nullable": "NO"
+        },
+        {
+          "udt": "numeric",
+          "type": "numeric",
+          "column": "risk_pct",
+          "nullable": "NO"
+        },
+        {
+          "udt": "timestamptz",
+          "type": "timestamp with time zone",
+          "column": "created_at",
+          "nullable": "NO"
+        },
+        {
+          "udt": "timestamptz",
+          "type": "timestamp with time zone",
+          "column": "updated_at",
+          "nullable": "NO"
+        }
+      ]
+    },
+    {
+      "table_schema": "public",
+      "table_name": "sentinel_cloud_trader_cycles",
+      "columns": [
+        {
+          "udt": "uuid",
+          "type": "uuid",
+          "column": "cycle_id",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "account_id",
+          "nullable": "YES"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "account_last4",
+          "nullable": "YES"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "mode",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "status",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "reason",
+          "nullable": "NO"
+        },
+        {
+          "udt": "jsonb",
+          "type": "jsonb",
+          "column": "observations",
+          "nullable": "NO"
+        },
+        {
+          "udt": "int4",
+          "type": "integer",
+          "column": "orders_sent",
+          "nullable": "NO"
+        },
+        {
+          "udt": "timestamptz",
+          "type": "timestamp with time zone",
+          "column": "observed_at",
+          "nullable": "NO"
+        }
+      ]
+    },
+    {
+      "table_schema": "public",
+      "table_name": "sentinel_cloud_trader_daily",
+      "columns": [
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "account_id",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "utc_day",
+          "nullable": "NO"
+        },
+        {
+          "udt": "numeric",
+          "type": "numeric",
+          "column": "start_equity",
+          "nullable": "NO"
+        }
+      ]
+    },
+    {
+      "table_schema": "public",
+      "table_name": "sentinel_cloud_trader_fills",
+      "columns": [
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "account_id",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "signal_hash",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "broker_ticket",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "symbol",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "family",
+          "nullable": "NO"
+        },
+        {
+          "udt": "timestamptz",
+          "type": "timestamp with time zone",
+          "column": "close_time",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "currency",
+          "nullable": "NO"
+        },
+        {
+          "udt": "numeric",
+          "type": "numeric",
+          "column": "profit",
+          "nullable": "NO"
+        },
+        {
+          "udt": "numeric",
+          "type": "numeric",
+          "column": "swap",
+          "nullable": "NO"
+        },
+        {
+          "udt": "numeric",
+          "type": "numeric",
+          "column": "commission",
+          "nullable": "NO"
+        },
+        {
+          "udt": "timestamptz",
+          "type": "timestamp with time zone",
+          "column": "verified_at",
+          "nullable": "NO"
+        }
+      ]
+    },
+    {
+      "table_schema": "public",
+      "table_name": "sentinel_cloud_trader_intents",
+      "columns": [
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "account_id",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "signal_hash",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "symbol",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "family",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "side",
+          "nullable": "NO"
+        },
+        {
+          "udt": "timestamptz",
+          "type": "timestamp with time zone",
+          "column": "bar_time",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "comment",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "status",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "broker_ticket",
+          "nullable": "YES"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "error_code",
+          "nullable": "YES"
+        },
+        {
+          "udt": "timestamptz",
+          "type": "timestamp with time zone",
+          "column": "created_at",
+          "nullable": "NO"
+        },
+        {
+          "udt": "timestamptz",
+          "type": "timestamp with time zone",
+          "column": "updated_at",
+          "nullable": "NO"
+        }
+      ]
+    },
+    {
+      "table_schema": "public",
+      "table_name": "sentinel_cloud_trader_lease",
+      "columns": [
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "worker_name",
+          "nullable": "NO"
+        },
+        {
+          "udt": "uuid",
+          "type": "uuid",
+          "column": "lease_owner",
+          "nullable": "NO"
+        },
+        {
+          "udt": "timestamptz",
+          "type": "timestamp with time zone",
+          "column": "lease_until",
+          "nullable": "NO"
+        }
+      ]
+    },
+    {
+      "table_schema": "public",
+      "table_name": "sentinel_demo_entry_universe",
+      "columns": [
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "account_id",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "policy",
+          "nullable": "NO"
+        },
+        {
+          "udt": "timestamptz",
+          "type": "timestamp with time zone",
+          "column": "activated_at",
+          "nullable": "NO"
+        }
+      ]
+    },
+    {
+      "table_schema": "public",
+      "table_name": "sentinel_demo_smart_universe",
+      "columns": [
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "account_id",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "policy",
+          "nullable": "NO"
+        },
+        {
+          "udt": "timestamptz",
+          "type": "timestamp with time zone",
+          "column": "activated_at",
+          "nullable": "NO"
+        }
+      ]
+    },
+    {
+      "table_schema": "public",
+      "table_name": "sentinel_edge_lab_runs",
+      "columns": [
+        {
+          "udt": "uuid",
+          "type": "uuid",
+          "column": "id",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "account_id",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "symbol",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "timeframe",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "version",
+          "nullable": "NO"
+        },
+        {
+          "udt": "timestamptz",
+          "type": "timestamp with time zone",
+          "column": "dataset_last_bar",
+          "nullable": "NO"
+        },
+        {
+          "udt": "timestamptz",
+          "type": "timestamp with time zone",
+          "column": "evaluated_at",
+          "nullable": "NO"
+        },
+        {
+          "udt": "jsonb",
+          "type": "jsonb",
+          "column": "report",
+          "nullable": "NO"
+        }
+      ]
+    },
+    {
+      "table_schema": "public",
+      "table_name": "sentinel_mt5_agents",
+      "columns": [
+        {
+          "udt": "uuid",
+          "type": "uuid",
+          "column": "agent_id",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "token_hash",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "agent_name",
+          "nullable": "NO"
+        },
+        {
+          "udt": "timestamptz",
+          "type": "timestamp with time zone",
+          "column": "created_at",
+          "nullable": "NO"
+        },
+        {
+          "udt": "timestamptz",
+          "type": "timestamp with time zone",
+          "column": "last_seen_at",
+          "nullable": "YES"
+        },
+        {
+          "udt": "timestamptz",
+          "type": "timestamp with time zone",
+          "column": "last_ok_at",
+          "nullable": "YES"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "account_last4",
+          "nullable": "YES"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "broker_server",
+          "nullable": "YES"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "account_currency",
+          "nullable": "YES"
+        },
+        {
+          "udt": "numeric",
+          "type": "numeric",
+          "column": "balance",
+          "nullable": "YES"
+        },
+        {
+          "udt": "numeric",
+          "type": "numeric",
+          "column": "equity",
+          "nullable": "YES"
+        },
+        {
+          "udt": "int4",
+          "type": "integer",
+          "column": "open_positions",
+          "nullable": "YES"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "terminal_version",
+          "nullable": "YES"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "trade_mode",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "connection_state",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "bot_state",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "last_error",
+          "nullable": "YES"
+        },
+        {
+          "udt": "int8",
+          "type": "bigint",
+          "column": "heartbeat_count",
+          "nullable": "NO"
+        }
+      ]
+    },
+    {
+      "table_schema": "public",
+      "table_name": "sentinel_mt5_cloud_accounts",
+      "columns": [
+        {
+          "udt": "uuid",
+          "type": "uuid",
+          "column": "id",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "provider",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "account_label",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "broker_server",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "provider_account_id",
+          "nullable": "YES"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "create_transaction_id",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "account_state",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "connection_status",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "verified_trade_mode",
+          "nullable": "NO"
+        },
+        {
+          "udt": "numeric",
+          "type": "numeric",
+          "column": "balance",
+          "nullable": "YES"
+        },
+        {
+          "udt": "numeric",
+          "type": "numeric",
+          "column": "equity",
+          "nullable": "YES"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "currency",
+          "nullable": "YES"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "account_last4",
+          "nullable": "YES"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "error_code",
+          "nullable": "YES"
+        },
+        {
+          "udt": "timestamptz",
+          "type": "timestamp with time zone",
+          "column": "last_checked_at",
+          "nullable": "YES"
+        },
+        {
+          "udt": "timestamptz",
+          "type": "timestamp with time zone",
+          "column": "last_verified_at",
+          "nullable": "YES"
+        },
+        {
+          "udt": "timestamptz",
+          "type": "timestamp with time zone",
+          "column": "created_at",
+          "nullable": "NO"
+        }
+      ]
+    },
+    {
+      "table_schema": "public",
+      "table_name": "sentinel_mt5_cloud_config",
+      "columns": [
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "config_key",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "cipher_value",
+          "nullable": "NO"
+        },
+        {
+          "udt": "timestamptz",
+          "type": "timestamp with time zone",
+          "column": "created_at",
+          "nullable": "NO"
+        },
+        {
+          "udt": "timestamptz",
+          "type": "timestamp with time zone",
+          "column": "updated_at",
+          "nullable": "NO"
+        }
+      ]
+    },
+    {
+      "table_schema": "public",
+      "table_name": "sentinel_mt5_pairings",
+      "columns": [
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "code_hash",
+          "nullable": "NO"
+        },
+        {
+          "udt": "timestamptz",
+          "type": "timestamp with time zone",
+          "column": "created_at",
+          "nullable": "NO"
+        },
+        {
+          "udt": "timestamptz",
+          "type": "timestamp with time zone",
+          "column": "expires_at",
+          "nullable": "NO"
+        },
+        {
+          "udt": "timestamptz",
+          "type": "timestamp with time zone",
+          "column": "claimed_at",
+          "nullable": "YES"
+        },
+        {
+          "udt": "uuid",
+          "type": "uuid",
+          "column": "agent_id",
+          "nullable": "YES"
+        }
+      ]
+    },
+    {
+      "table_schema": "public",
+      "table_name": "sentinel_nexus_market_candles",
+      "columns": [
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "account_id",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "symbol",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "native_symbol",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "timeframe",
+          "nullable": "NO"
+        },
+        {
+          "udt": "timestamptz",
+          "type": "timestamp with time zone",
+          "column": "bar_time",
+          "nullable": "NO"
+        },
+        {
+          "udt": "numeric",
+          "type": "numeric",
+          "column": "open",
+          "nullable": "NO"
+        },
+        {
+          "udt": "numeric",
+          "type": "numeric",
+          "column": "high",
+          "nullable": "NO"
+        },
+        {
+          "udt": "numeric",
+          "type": "numeric",
+          "column": "low",
+          "nullable": "NO"
+        },
+        {
+          "udt": "numeric",
+          "type": "numeric",
+          "column": "close",
+          "nullable": "NO"
+        },
+        {
+          "udt": "timestamptz",
+          "type": "timestamp with time zone",
+          "column": "fetched_at",
+          "nullable": "NO"
+        }
+      ]
+    },
+    {
+      "table_schema": "public",
+      "table_name": "sentinel_pdf_playbook_runs",
+      "columns": [
+        {
+          "udt": "uuid",
+          "type": "uuid",
+          "column": "id",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "account_id",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "symbol",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "timeframe",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "version",
+          "nullable": "NO"
+        },
+        {
+          "udt": "timestamptz",
+          "type": "timestamp with time zone",
+          "column": "dataset_last_bar",
+          "nullable": "NO"
+        },
+        {
+          "udt": "timestamptz",
+          "type": "timestamp with time zone",
+          "column": "evaluated_at",
+          "nullable": "NO"
+        },
+        {
+          "udt": "jsonb",
+          "type": "jsonb",
+          "column": "report",
+          "nullable": "NO"
+        }
+      ]
+    },
+    {
+      "table_schema": "public",
+      "table_name": "sentinel_v11_forward_trials",
+      "columns": [
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "account_id",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "symbol",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "timeframe",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "family",
+          "nullable": "NO"
+        },
+        {
+          "udt": "int2",
+          "type": "smallint",
+          "column": "side",
+          "nullable": "NO"
+        },
+        {
+          "udt": "timestamptz",
+          "type": "timestamp with time zone",
+          "column": "signal_bar",
+          "nullable": "NO"
+        },
+        {
+          "udt": "timestamptz",
+          "type": "timestamp with time zone",
+          "column": "detected_at",
+          "nullable": "NO"
+        },
+        {
+          "udt": "timestamptz",
+          "type": "timestamp with time zone",
+          "column": "entry_at",
+          "nullable": "NO"
+        },
+        {
+          "udt": "numeric",
+          "type": "numeric",
+          "column": "distance",
+          "nullable": "NO"
+        },
+        {
+          "udt": "numeric",
+          "type": "numeric",
+          "column": "reward_r",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "status",
+          "nullable": "NO"
+        },
+        {
+          "udt": "jsonb",
+          "type": "jsonb",
+          "column": "outcome",
+          "nullable": "YES"
+        },
+        {
+          "udt": "timestamptz",
+          "type": "timestamp with time zone",
+          "column": "evaluated_at",
+          "nullable": "YES"
+        }
+      ]
+    },
+    {
+      "table_schema": "public",
+      "table_name": "sentinel_v3_shadow_cycles",
+      "columns": [
+        {
+          "udt": "timestamptz",
+          "type": "timestamp with time zone",
+          "column": "scheduled_at",
+          "nullable": "NO"
+        },
+        {
+          "udt": "timestamptz",
+          "type": "timestamp with time zone",
+          "column": "observed_at",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "status",
+          "nullable": "NO"
+        },
+        {
+          "udt": "jsonb",
+          "type": "jsonb",
+          "column": "observations",
+          "nullable": "NO"
+        },
+        {
+          "udt": "bool",
+          "type": "boolean",
+          "column": "execution_enabled",
+          "nullable": "NO"
+        }
+      ]
+    },
+    {
+      "table_schema": "sentinel_stream",
+      "table_name": "demo_decision_evidence",
+      "columns": [
+        {
+          "udt": "timestamptz",
+          "type": "timestamp with time zone",
+          "column": "observed_at",
+          "nullable": "YES"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "symbol",
+          "nullable": "YES"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "side",
+          "nullable": "YES"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "family",
+          "nullable": "YES"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "timeframe",
+          "nullable": "YES"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "decision_status",
+          "nullable": "YES"
+        }
+      ]
+    },
+    {
+      "table_schema": "sentinel_stream",
+      "table_name": "external_context",
+      "columns": [
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "provider",
+          "nullable": "NO"
+        },
+        {
+          "udt": "timestamptz",
+          "type": "timestamp with time zone",
+          "column": "observed_at",
+          "nullable": "NO"
+        },
+        {
+          "udt": "jsonb",
+          "type": "jsonb",
+          "column": "payload",
+          "nullable": "NO"
+        }
+      ]
+    },
+    {
+      "table_schema": "sentinel_stream",
+      "table_name": "lab_cycles",
+      "columns": [
+        {
+          "udt": "timestamptz",
+          "type": "timestamp with time zone",
+          "column": "slot",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "status",
+          "nullable": "NO"
+        },
+        {
+          "udt": "jsonb",
+          "type": "jsonb",
+          "column": "payload",
+          "nullable": "YES"
+        },
+        {
+          "udt": "timestamptz",
+          "type": "timestamp with time zone",
+          "column": "finished_at",
+          "nullable": "YES"
+        }
+      ]
+    },
+    {
+      "table_schema": "sentinel_stream",
+      "table_name": "lab_forecasts",
+      "columns": [
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "symbol",
+          "nullable": "NO"
+        },
+        {
+          "udt": "timestamptz",
+          "type": "timestamp with time zone",
+          "column": "issued",
+          "nullable": "NO"
+        },
+        {
+          "udt": "timestamptz",
+          "type": "timestamp with time zone",
+          "column": "target",
+          "nullable": "NO"
+        },
+        {
+          "udt": "jsonb",
+          "type": "jsonb",
+          "column": "payload",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "status",
+          "nullable": "NO"
+        },
+        {
+          "udt": "jsonb",
+          "type": "jsonb",
+          "column": "outcome",
+          "nullable": "YES"
+        }
+      ]
+    },
+    {
+      "table_schema": "sentinel_stream",
+      "table_name": "lab_summary",
+      "columns": [
+        {
+          "udt": "int4",
+          "type": "integer",
+          "column": "id",
+          "nullable": "NO"
+        },
+        {
+          "udt": "timestamptz",
+          "type": "timestamp with time zone",
+          "column": "observed_at",
+          "nullable": "NO"
+        },
+        {
+          "udt": "jsonb",
+          "type": "jsonb",
+          "column": "payload",
+          "nullable": "NO"
+        }
+      ]
+    },
+    {
+      "table_schema": "sentinel_stream",
+      "table_name": "lab_trials",
+      "columns": [
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "symbol",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "candidate",
+          "nullable": "NO"
+        },
+        {
+          "udt": "timestamptz",
+          "type": "timestamp with time zone",
+          "column": "issued",
+          "nullable": "NO"
+        },
+        {
+          "udt": "timestamptz",
+          "type": "timestamp with time zone",
+          "column": "entry_at",
+          "nullable": "NO"
+        },
+        {
+          "udt": "jsonb",
+          "type": "jsonb",
+          "column": "spec",
+          "nullable": "NO"
+        },
+        {
+          "udt": "jsonb",
+          "type": "jsonb",
+          "column": "payload",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "status",
+          "nullable": "NO"
+        },
+        {
+          "udt": "jsonb",
+          "type": "jsonb",
+          "column": "outcome",
+          "nullable": "YES"
+        }
+      ]
+    },
+    {
+      "table_schema": "sentinel_stream",
+      "table_name": "m1_cycles",
+      "columns": [
+        {
+          "udt": "timestamptz",
+          "type": "timestamp with time zone",
+          "column": "slot",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "status",
+          "nullable": "NO"
+        },
+        {
+          "udt": "jsonb",
+          "type": "jsonb",
+          "column": "payload",
+          "nullable": "YES"
+        },
+        {
+          "udt": "timestamptz",
+          "type": "timestamp with time zone",
+          "column": "finished_at",
+          "nullable": "YES"
+        }
+      ]
+    },
+    {
+      "table_schema": "sentinel_stream",
+      "table_name": "m1_observations",
+      "columns": [
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "symbol",
+          "nullable": "NO"
+        },
+        {
+          "udt": "timestamptz",
+          "type": "timestamp with time zone",
+          "column": "minute",
+          "nullable": "NO"
+        },
+        {
+          "udt": "jsonb",
+          "type": "jsonb",
+          "column": "payload",
+          "nullable": "NO"
+        }
+      ]
+    },
+    {
+      "table_schema": "sentinel_stream",
+      "table_name": "m1_state",
+      "columns": [
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "symbol",
+          "nullable": "NO"
+        },
+        {
+          "udt": "timestamptz",
+          "type": "timestamp with time zone",
+          "column": "bar_time",
+          "nullable": "NO"
+        },
+        {
+          "udt": "jsonb",
+          "type": "jsonb",
+          "column": "model",
+          "nullable": "NO"
+        }
+      ]
+    },
+    {
+      "table_schema": "sentinel_stream",
+      "table_name": "m5_parity",
+      "columns": [
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "symbol",
+          "nullable": "NO"
+        },
+        {
+          "udt": "timestamptz",
+          "type": "timestamp with time zone",
+          "column": "minute",
+          "nullable": "NO"
+        },
+        {
+          "udt": "float8",
+          "type": "double precision",
+          "column": "max_bps",
+          "nullable": "NO"
+        },
+        {
+          "udt": "bool",
+          "type": "boolean",
+          "column": "within_tolerance",
+          "nullable": "NO"
+        },
+        {
+          "udt": "timestamptz",
+          "type": "timestamp with time zone",
+          "column": "observed_at",
+          "nullable": "NO"
+        }
+      ]
+    },
+    {
+      "table_schema": "sentinel_stream",
+      "table_name": "minute_features",
+      "columns": [
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "symbol",
+          "nullable": "NO"
+        },
+        {
+          "udt": "timestamptz",
+          "type": "timestamp with time zone",
+          "column": "minute",
+          "nullable": "NO"
+        },
+        {
+          "udt": "jsonb",
+          "type": "jsonb",
+          "column": "payload",
+          "nullable": "NO"
+        }
+      ]
+    },
+    {
+      "table_schema": "sentinel_stream",
+      "table_name": "model_state",
+      "columns": [
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "symbol",
+          "nullable": "NO"
+        },
+        {
+          "udt": "timestamptz",
+          "type": "timestamp with time zone",
+          "column": "minute",
+          "nullable": "NO"
+        },
+        {
+          "udt": "jsonb",
+          "type": "jsonb",
+          "column": "model",
+          "nullable": "NO"
+        }
+      ]
+    },
+    {
+      "table_schema": "sentinel_stream",
+      "table_name": "provider_config",
+      "columns": [
+        {
+          "udt": "int4",
+          "type": "integer",
+          "column": "id",
+          "nullable": "NO"
+        },
+        {
+          "udt": "text",
+          "type": "text",
+          "column": "cipher_value",
+          "nullable": "NO"
+        }
+      ]
+    },
+    {
+      "table_schema": "sentinel_stream",
+      "table_name": "status",
+      "columns": [
+        {
+          "udt": "int4",
+          "type": "integer",
+          "column": "id",
+          "nullable": "NO"
+        },
+        {
+          "udt": "timestamptz",
+          "type": "timestamp with time zone",
+          "column": "observed_at",
+          "nullable": "NO"
+        },
+        {
+          "udt": "jsonb",
+          "type": "jsonb",
+          "column": "payload",
+          "nullable": "NO"
+        }
+      ]
+    }
+  ]
+}
