@@ -1,0 +1,4 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {selectMarkets,learn,normalize} from '../worker/realtime/meta-forex-minute.mjs';
+test('exact whitelist excludes cryptocurrency and ambiguous names',()=>{for(let i=0;i<30;i++){const a=selectMarkets(['XAUUSD','EURUSD','GBPUSD','BTCUSD','ETHUSD','XAUUSD.x','USDJPY'],i*60000);assert.equal(a[0],'XAUUSD');assert.ok(a.length<=2);assert.ok(a.every(x=>['XAUUSD','EURUSD','GBPUSD','USDJPY'].includes(x)));}assert.deepEqual(selectMarkets(['XAUUSD','XAUUSD','BTCUSD'],0),[]);});
+test('learning provenance is Meta only',()=>{const bars=[0,1,2,3].map(i=>({time:(i+1)*60000,o:10+i,h:12+i,l:9+i,c:11+i}));const r=learn(null,bars);assert.ok(r.observations.length);assert.ok(r.observations.every(x=>x.source==='TICKERALL_METAQUOTES_DEMO_M1'&&x.execution_enabled===false));});
+test('reject incomplete or invalid broker payload',()=>{assert.deepEqual(normalize({coverage:'partial',candles:[]},60000),[]);});

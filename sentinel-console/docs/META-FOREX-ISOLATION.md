@@ -1,0 +1,2 @@
+# MetaQuotes Demo research adapter
+Separate account pinned by private EXPECTED_META_ACCOUNT_ID. Existing Fusion execution remains untouched. Forex/metals/index allowlist, no crypto; separate M1 models, observations, forecasts and parity. One priority and one rotating market to limit additional quota. Uses GET only, no execution path. This is a staged research adapter, not the full V14 runner and not trading authorization. Schedule sentinel-meta-forex-minute every minute after verification; do not activate real trades.
