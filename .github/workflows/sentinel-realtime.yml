@@ -1,0 +1,22 @@
+name: Sentinel real-time learning CI
+on:
+  push:
+    branches: [sentinel-v11-realtime-learning]
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - working-directory: sentinel-console
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          node --check worker/realtime/stream-worker.cjs
+          node --test tests/stream-brain.test.cjs tests/data-resilience.test.cjs tests/external-research.test.cjs
