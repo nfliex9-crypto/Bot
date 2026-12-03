@@ -2,6 +2,7 @@
 /** Adaptive Execution V3: shadow-only history diagnostics and independent
  * candidate evaluation. No provider writes, position sizing or order API.
  * Candle request sizes are HOURS, not numbers of bars. */
+const {aggregateClosed}=require("./data-resilience.js");
 const CONFIG=Object.freeze({
  M1:Object.freeze({period:60000,min:110,maxAge:120000,base:4,expand:8,compact:3}),
  M5:Object.freeze({period:300000,min:110,maxAge:600000,base:16,expand:36,compact:12}),
@@ -62,8 +63,22 @@ async function loadHistory(read,account,symbol,tf,now,{allowRetry=true,deadline=
  if(!result.ok&&allowRetry&&clock()+25000<=deadline){
   // Never synthesize missing bars or relax coverage/freshness checks.
   const next=result.reason==="INSUFFICIENT_CLOSED_BARS"?cfg.expand:
-    result.reason==="HISTORY_NOT_COMPLETE"?cfg.compact:null;
+    ["HISTORY_NOT_COMPLETE","STALE_CLOSED_BARS","HISTORY_REQUEST_FAILED"].includes(result.reason)?cfg.compact:null;
   if(next!==null)result=await one(next);
+ }
+ // Derived bars remain from the SAME broker and require complete, fresh source coverage.
+ if(!result.ok&&allowRetry&&["M5","M15"].includes(tf)&&clock()+25000<=deadline){
+  const sourceTf=tf==="M5"?"M1":"M5", sourcePeriod=CONFIG[sourceTf].period;
+  const hours=tf==="M5"?12:36;
+  try{
+   const source=inspectBatch(await read.candles(account,symbol,sourceTf,hours),sourceTf,now);
+   if(source.ok){
+    const candles=aggregateClosed(source.bars,sourcePeriod,cfg.period,now);
+    const derived=inspectBatch({candles,coverage:"complete",truncated:false,timeBasis:"UTC"},tf,now);
+    attempts.push({hours,source_timeframe:sourceTf,provenance:"BROKER_AGGREGATED",reason:derived.reason,...derived.meta});
+    if(derived.ok)result={...derived,provenance:"BROKER_AGGREGATED_"+sourceTf};
+   }else attempts.push({hours,source_timeframe:sourceTf,reason:source.reason,...source.meta});
+  }catch(_){attempts.push({hours,source_timeframe:sourceTf,reason:"BROKER_AGGREGATION_FAILED"})}
  }
  return {...result,attempts};
 }

@@ -232,7 +232,7 @@ async function runCloudCycle(sql,{now=Date.now(),env=process.env,fetcher=fetch,p
     const pendingHistory=Promise.all([
       adaptive.loadHistory(read,a.id,symbol,"M15",now,{deadline:historyDeadline}),
       adaptive.loadHistory(read,a.id,symbol,"H1",now,{deadline:historyDeadline}),
-      adaptive.loadHistory(read,a.id,symbol,"M5",now,{deadline:historyDeadline,allowRetry:false})
+      adaptive.loadHistory(read,a.id,symbol,"M5",now,{deadline:historyDeadline})
     ]);
     let quote=null,specResult=null;
     try{
