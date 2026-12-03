@@ -212,7 +212,7 @@ async function runCloudCycle(sql,{now=Date.now(),env=process.env,fetcher=fetch,p
   // Sample only closed broker bars. Never substitute stored partial research bars
   // for an unavailable broker feed when deciding a live DEMO entry.
   for(const symbol of symbols){
-   const row={symbol,status:"NO_SIGNAL_OR_UNAVAILABLE",trades_submitted:0};
+   const row={symbol,status:"NO_SIGNAL_OR_UNAVAILABLE",trades_submitted:0,entry_scope:"FOREX_EX_EURUSD",executor_release:"FOREX_TRIAL_V11_TRANSITION"};
    report.observations.push(row);
    try{
     // Keep diagnostic quotes independent from candle coverage. Bound recovery
