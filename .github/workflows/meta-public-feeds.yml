@@ -1,0 +1,25 @@
+name: Independent Forex data verification
+on:
+  push:
+    branches: [sentinel-meta-forex-20261203]
+    paths: ['sentinel-console/research/public-feeds/**', '.github/workflows/meta-public-feeds.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - working-directory: sentinel-console/research/public-feeds
+        run: |
+          python3 -m unittest -v
+          python3 public_forex_data.py --date 2026-12-02 --symbols EURUSD GBPUSD XAUUSD AUDUSD USDCAD USDCHF USDJPY EURGBP --out /tmp/forex-data
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: independent-forex-source-verification
+          path: /tmp/forex-data/
+          retention-days: 7
