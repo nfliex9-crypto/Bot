@@ -85,7 +85,7 @@ test("cloud runner remains unarmed under existing demo connection and records sh
  };
  const api={accounts:async()=>[{id:'acc_demo',broker:'mt5',server:'Test-Demo',isDemo:true,hot:true,accountNumber:'****1234'}],
  account:async()=>({id:'acc_demo',broker:'mt5',isDemo:true,status:'online',server:'Test-Demo',account:{accountType:'demo',equity:5000},positions:[]}),
- orders:async()=>[],symbols:async()=>({symbols:['EURUSD']}),
+ orders:async()=>[],symbols:async()=>({symbols:['GBPUSD','EURUSD','BTCUSD']}),
  candles:async(id,s,tf)=>({coverage:'complete',truncated:false,candles:tf==='M15'?mRaw:hRaw}),
  quote:async()=>({bid:m.at(-1).close-.00004,ask:m.at(-1).close+.00004}),spec:async()=>({spec:{volumeMin:.01,volumeMax:10,volumeStep:.01,digits:5,point:.00001,tickSize:.00001,tickValueAccount:1,specSource:'broker',tickValueCurrency:{code:'USD',source:'wire'},stopLevel:0}}),
  submit:async()=>{throw Error('MUST_NOT_SUBMIT_IN_RESEARCH_MODE')}};
@@ -189,4 +189,19 @@ test("Monday activation gate blocks all actual DEMO order execution until Brusse
  assert.equal(mondayDemoEntryWindow(Date.parse("2026-11-22T23:00:00.000Z")),true);
  assert.equal(mondayDemoEntryWindow(Date.parse("2026-11-23T08:00:00.000Z")),true);
  assert.equal(mondayDemoEntryWindow(NaN),false);
+});
+
+
+test("V11 forex scope excludes EURUSD and BTCUSD and every non-FX instrument from new entries",()=>{
+ const {pickForexSymbols,forexEntryAllowed}=require("../worker/cloud-trader/runner.js");
+ const allowed=["GBPUSD","USDJPY","AUDUSD","USDCAD","USDCHF","EURGBP"];
+ const catalog={symbols:[...allowed,"EURUSD","BTCUSD","XAUUSD","NAS100","ETHUSD","GBPUSDm"]};
+ assert.deepEqual(pickForexSymbols(catalog),allowed);
+ for(const s of allowed)assert.equal(forexEntryAllowed(s,{symbol:s},catalog),true);
+ for(const s of ["EURUSD","BTCUSD","XAUUSD","NAS100","ETHUSD","GBPUSDm","gbpusd","",null])assert.equal(forexEntryAllowed(s,{symbol:s},catalog),false);
+ assert.equal(forexEntryAllowed("GBPUSD",{symbol:"BTCUSD"},catalog),false);
+ assert.equal(forexEntryAllowed("GBPUSD",{symbol:"GBPUSD"},{symbols:["GBPUSD","GBPUSD"]}),false);
+ assert.deepEqual(pickForexSymbols(null),[]);
+ assert.deepEqual(pickForexSymbols({symbols:"GBPUSD"}),[]);
+ assert.deepEqual(pickForexSymbols(["EURUSD","BTCUSD"]),[]);
 });

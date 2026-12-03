@@ -27,6 +27,16 @@ const SERVICE="sentinel-cloud-trader";
 const FIRST_DEMO_ENTRY_UTC="2026-11-22T23:00:00.000Z";
 function mondayDemoEntryWindow(now){return Number.isFinite(now)&&now>=Date.parse(FIRST_DEMO_ENTRY_UTC)}
 
+const FOREX=Object.freeze(["GBPUSD","USDJPY","AUDUSD","USDCAD","USDCHF","EURGBP"]);
+function pickForexSymbols(raw){
+ const names=Array.isArray(raw)?raw:raw?.symbols;
+ if(!Array.isArray(names))return [];
+ // Exact broker catalog names only. Do not guess suffixes or choose ambiguous aliases.
+ return FOREX.filter(s=>names.filter(x=>x===s).length===1);
+}
+function forexEntryAllowed(symbol,request,catalog){
+ return typeof symbol==="string"&&request?.symbol===symbol&&pickForexSymbols(catalog).includes(symbol);
+}
 const PRIORITY=[["XAUUSD","GOLD"],["BTCUSD","BTCUSDT"],["USTECH100M","NAS100"],["EURUSD"]];
 const clean=s=>String(s||"").replace(/[\x00-\x1F]/g," ").slice(0,100);
 function pickSymbols(raw){
@@ -164,7 +174,7 @@ async function runCloudCycle(sql,{now=Date.now(),env=process.env,fetcher=fetch,p
    start_equity=sentinel_cloud_trader_daily.start_equity RETURNING start_equity`;
   const start=Number(baseline[0]?.start_equity);
   if(!(start>0)||equity<start*.99){report.status="BLOCKED";report.reason="DAILY_LOSS_LIMIT";return report}
-  const catalog=await read.symbols(a.id),symbols=pickSymbols(catalog);
+  const catalog=await read.symbols(a.id),symbols=pickForexSymbols(catalog);
   if(!symbols.length){report.status="BLOCKED";report.reason="BROKER_SYMBOLS_NOT_FOUND";return report}
   // Broker account identity and the database's time-limited DEMO-only
   // authorization must BOTH match. This is an unverified trial, not alpha.
@@ -283,6 +293,7 @@ async function runCloudCycle(sql,{now=Date.now(),env=process.env,fetcher=fetch,p
       accountCurrency:account.account?.currency,riskPct,now});
     if(!ready.ok){row.status=ready.reason;continue}
     row.risk_at_stop=Number(ready.risk.toFixed(2));
+    if(!forexEntryAllowed(symbol,ready.request,catalog)){row.status="FOREX_ENTRY_SCOPE_BLOCKED";continue}
     if(!enabled){row.status="SHADOW_SIGNAL_RESEARCH_NOT_APPROVED";continue}
     // The engine is deliberately a controlled unverified DEMO trial, never
     // automatically promoted from Sentinel's unverified OHLC hypotheses.
@@ -295,7 +306,7 @@ async function runCloudCycle(sql,{now=Date.now(),env=process.env,fetcher=fetch,p
     // Re-check immediately before broker submission; do not rely on a stale
     // position snapshot taken before candle/spec requests.
     const [latestAccount,latestOrders]=await Promise.all([read.account(a.id),read.orders(a.id)]);
-    if(latestAccount?.id!==a.id||latestAccount?.isDemo!==true||latestAccount?.status!=="online"||
+    if(!forexEntryAllowed(symbol,ready.request,catalog)||latestAccount?.id!==a.id||latestAccount?.isDemo!==true||latestAccount?.status!=="online"||
        latestAccount.account?.accountType!=="demo"||
        strictPositions(latestAccount.positions).length+strictOrders(latestOrders).length>=2||
        occupied(strictPositions(latestAccount.positions))||occupied(strictOrders(latestOrders))){
@@ -344,4 +355,4 @@ async function runCloudCycle(sql,{now=Date.now(),env=process.env,fetcher=fetch,p
    WHERE worker_name=${SERVICE} AND lease_owner=${owner}`}catch(_){}
  }
 }
-module.exports={FIRST_DEMO_ENTRY_UTC,mondayDemoEntryWindow,runCloudCycle,pickSymbols,shadowPreferredDemo,strictPositions,strictOrders,reconcile,syncClosedFills};
+module.exports={FIRST_DEMO_ENTRY_UTC,mondayDemoEntryWindow,runCloudCycle,pickSymbols,pickForexSymbols,forexEntryAllowed,shadowPreferredDemo,strictPositions,strictOrders,reconcile,syncClosedFills};
