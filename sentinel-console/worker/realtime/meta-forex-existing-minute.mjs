@@ -73,12 +73,31 @@ async function sql(q,params=[]){
 }
 function decrypt(cipher){const key=process.env.MT5_CLOUD_ENCRYPTION_KEY;if(!/^[a-f0-9]{64}$/i.test(key||""))throw Error("KEY_UNAVAILABLE");const [iv,tag,body]=String(cipher).split(".").map(x=>Buffer.from(x,"base64"));const d=crypto.createDecipheriv("aes-256-gcm",Buffer.from(key,"hex"),iv);d.setAuthTag(tag);return Buffer.concat([d.update(body),d.final()]).toString("utf8");}
 async function broker(token,path,params){
- if(!/^\/v1\/accounts(?:\/[A-Za-z0-9_-]{3,128}(?:\/symbols|\/candles)?)?$/.test(path))throw Error("READ_PATH_BLOCKED");
+ if(!/^\/v1\/accounts(?:\/[A-Za-z0-9_-]{3,128}(?:\/symbols(?:\/[A-Za-z0-9._#-]{2,24}\/(?:quote|spec))?|\/candles)?)?$/.test(path))throw Error("READ_PATH_BLOCKED");
  const u=new URL("https://api.tickerall.com"+path);if(params)u.search=new URLSearchParams(params);
  const r=await fetch(u,{method:"GET",headers:{Authorization:"Bearer "+token,Accept:"application/json"},redirect:"error",cache:"no-store",signal:AbortSignal.timeout(8000)});
  if(r.status===429)throw Error("RATE_LIMITED");if(!r.ok)throw Error("BROKER_READ_FAILED");
  return r.json();
 }
+
+export function contractAudit(spec,quote,currency){
+ const n=x=>typeof x==="number"||typeof x==="string"&&x.trim()?Number(x):NaN;
+ const bid=n(quote?.bid),ask=n(quote?.ask);
+ const quoteReady=Number.isFinite(bid)&&Number.isFinite(ask)&&bid>0&&ask>bid;
+ const [tick,value,min,max,step,point,stop]=[spec?.tickSize,spec?.tickValueAccount,spec?.volumeMin,spec?.volumeMax,spec?.volumeStep,spec?.point,spec?.stopLevel].map(n);
+ let status="BROKER_CONTRACT_UNVERIFIED";
+ if(spec?.specSource==="broker"&&[tick,value,min,max,step,point,stop].every(Number.isFinite)&&[tick,value,min,max,step,point].every(x=>x>0)&&max>=min&&stop>=0&&Number.isInteger(spec?.digits)&&spec.digits>=0&&spec.digits<=10){
+ status=/^[A-Z]{3}$/.test(currency||"")&&spec.tickValueCurrency?.code===currency&&["wire","override"].includes(spec.tickValueCurrency?.source)?"BROKER_CONTRACT_VERIFIED":"ACCOUNT_CURRENCY_TICK_VALUE_UNVERIFIED";
+ }
+ return {status,quote_ready:quoteReady,spread_bps:quoteReady?(ask-bid)/((bid+ask)/2)*10000:null,account_currency:/^[A-Z]{3}$/.test(currency||"")?currency:null,tick_size:Number.isFinite(tick)?tick:null,tick_value_account:Number.isFinite(value)?value:null,volume_min:Number.isFinite(min)?min:null,volume_step:Number.isFinite(step)?step:null,stop_level:Number.isFinite(stop)?stop:null,quote_timestamp_verified:false,execution_enabled:false};
+}
+async function auditMarket(token,id,symbol,currency,slot){
+ const [quote,spec]=await Promise.all([broker(token,"/v1/accounts/"+id+"/symbols/"+symbol+"/quote"),broker(token,"/v1/accounts/"+id+"/symbols/"+symbol+"/spec")]);
+ const result=contractAudit(spec?.spec,quote,currency);
+ await sql("INSERT INTO sentinel_stream.meta_contract_audit(symbol,observed_at,payload) VALUES($1,$2,$3::jsonb) ON CONFLICT DO NOTHING",[symbol,iso(slot),JSON.stringify(result)]);
+ return result;
+}
+
 async function run(slot){
  const slotIso=iso(slot);
  const claim=await sql("INSERT INTO sentinel_stream.meta_m1_cycles(slot,status) VALUES($1,'RUNNING') ON CONFLICT DO NOTHING RETURNING slot",[slotIso]);
@@ -122,7 +141,8 @@ async function run(slot){
       parity_status={matched:evidence.length,within_tolerance:evidence.filter(x=>x.within_0_1bps).length,execution_enabled:false};
      }catch(_){parity_status={status:"PARITY_UNAVAILABLE",execution_enabled:false};}
     }
-    return {symbol,status:"M1_READY",closed_bars:bars.length,new_bars:r.observations.length,samples:r.model.n,latest_bar:iso(bars.at(-1).time),age_ms:slot-bars.at(-1).time-MIN,prospective,parity:parity_status};
+    let contract=null;try{const prior=await sql("SELECT observed_at FROM sentinel_stream.meta_contract_audit WHERE symbol=$1 AND observed_at>now()-interval '60 minutes' ORDER BY observed_at DESC LIMIT 1",[symbol]);if(!prior.length)contract=await auditMarket(token,id,symbol,a.account?.currency,slot);}catch(_){contract={status:"CONTRACT_READ_FAILED",execution_enabled:false};}
+    return {symbol,status:"M1_READY",contract,closed_bars:bars.length,new_bars:r.observations.length,samples:r.model.n,latest_bar:iso(bars.at(-1).time),age_ms:slot-bars.at(-1).time-MIN,prospective,parity:parity_status};
    }catch(e){return {symbol,status:e?.message==="RATE_LIMITED"?"RATE_LIMITED":"READ_OR_STORAGE_FAILED"}}
   }));
   report={status:results.some(x=>x.status==="M1_READY")?"LEARNING_ACTIVE":"DATA_BLOCKED",rows:results,catalog_size:catalog.length,forex_catalog:listed,server:"MetaQuotes-Demo",execution_enabled:false,orders_sent:0};
