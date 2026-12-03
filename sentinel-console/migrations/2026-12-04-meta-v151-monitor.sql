@@ -1,0 +1,4 @@
+CREATE TABLE IF NOT EXISTS sentinel_stream.meta_v151_dna(slot timestamptz NOT NULL,symbol text NOT NULL,payload jsonb NOT NULL,PRIMARY KEY(slot,symbol),CHECK(payload->>'execution_enabled'='false'));
+CREATE TABLE IF NOT EXISTS sentinel_stream.meta_v151_cf(symbol text NOT NULL,candidate text NOT NULL,issued timestamptz NOT NULL,status text NOT NULL,payload jsonb NOT NULL,observed_at timestamptz NOT NULL,PRIMARY KEY(symbol,candidate,issued));
+GRANT SELECT,INSERT ON sentinel_stream.meta_v151_dna,sentinel_stream.meta_v151_cf TO sentinel_stream_worker;
+REVOKE UPDATE,DELETE,TRUNCATE ON sentinel_stream.meta_v151_dna,sentinel_stream.meta_v151_cf FROM sentinel_stream_worker,PUBLIC;
