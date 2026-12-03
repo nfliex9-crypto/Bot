@@ -27,7 +27,7 @@ export default {
   }
   // Safe non-secret release canary: confirm that the scheduled function has
   // loaded the intended contract-aware cloud trader module.
-  console.info(JSON.stringify({event:"sentinel_cloud_forex_trial_v11_transition",
+  console.info(JSON.stringify({event:"sentinel_cloud_v11_smart_entry_trial",
     contract_probe_loaded:runCloudCycle.toString().includes("row.contract_status")}));
   let cloud;
   try{cloud=await runCloudCycle(sql)}

@@ -9,6 +9,9 @@ const {provider}=require("./provider.js");
 const c=require("./core.js");
 const weekly=require("./weekly-selector.js");
 const adaptive=require("./adaptive-v3.js");
+const {SMART,smartUniverse,smartRotation}=require("../../lib/v11-smart-market.cjs");
+const {streamProbeV2}=require("./broker-ticks.js");
+const {validProofTick,flatAudit,rankTrial,finalRiskCheck}=require("./smart-entry.js");
 function decrypt(cipher,key){
  if(!/^[0-9a-f]{64}$/i.test(key||""))throw Error("CLOUD_ENCRYPTION_KEY_REQUIRED");
  const parts=String(cipher||"").split(".");
@@ -71,7 +74,7 @@ function strictPositions(raw){if(!Array.isArray(raw))throw Error("BROKER_POSITIO
 function strictOrders(raw){const xs=Array.isArray(raw)?raw:raw?.orders;if(!Array.isArray(xs))throw Error("BROKER_PENDING_ORDERS_UNKNOWN");return xs}
 async function reconcile(sql,api,accountId,positions,knownHistory=null){
  const pending=await sql`SELECT signal_hash,comment,broker_ticket FROM sentinel_cloud_trader_intents
-  WHERE account_id=${accountId} AND status IN ('SUBMITTING','UNKNOWN','ACK_PENDING_RECONCILIATION')
+  WHERE account_id=${accountId} AND status IN ('RESERVED','SUBMITTING','UNKNOWN','ACK_PENDING_RECONCILIATION')
   ORDER BY created_at DESC LIMIT 50`;
  if(!pending.length)return {blocked:false,matched:0};
  let history=knownHistory;
@@ -174,7 +177,7 @@ async function runCloudCycle(sql,{now=Date.now(),env=process.env,fetcher=fetch,p
    start_equity=sentinel_cloud_trader_daily.start_equity RETURNING start_equity`;
   const start=Number(baseline[0]?.start_equity);
   if(!(start>0)||equity<start*.99){report.status="BLOCKED";report.reason="DAILY_LOSS_LIMIT";return report}
-  const catalog=await read.symbols(a.id),symbols=pickForexSymbols(catalog);
+  const catalog=await read.symbols(a.id),universe=smartUniverse(catalog),symbols=smartRotation(universe,now);
   if(!symbols.length){report.status="BLOCKED";report.reason="BROKER_SYMBOLS_NOT_FOUND";return report}
   // Broker account identity and the database's time-limited DEMO-only
   // authorization must BOTH match. This is an unverified trial, not alpha.
@@ -188,7 +191,7 @@ async function runCloudCycle(sql,{now=Date.now(),env=process.env,fetcher=fetch,p
     SENTINEL_CLOUD_ENABLE_DEMO:"YES_I_AUTHORIZE_SENTINEL_DEMO_ONLY",
     SENTINEL_CLOUD_UNVERIFIED_TRIAL:"YES_EXPLICIT_DEMO_TRIAL",
     SENTINEL_CLOUD_ACCOUNT_ID:a.id}:env;
-  const enabled=mondayDemoEntryWindow(now)&&c.demoExecutionAllowed(armedEnv,a);
+  const enabled=databaseApproved&&mondayDemoEntryWindow(now)&&c.demoExecutionAllowed(armedEnv,a);
   report.start_not_before_utc=FIRST_DEMO_ENTRY_UTC;
   report.monday_gate_open=mondayDemoEntryWindow(now);
   report.mode=enabled?"UNVERIFIED_DEMO_TRIAL":databaseApproved&&!mondayDemoEntryWindow(now)?"SCHEDULED_DEMO":"SHADOW_ONLY";
@@ -197,6 +200,12 @@ async function runCloudCycle(sql,{now=Date.now(),env=process.env,fetcher=fetch,p
   }
   const riskPct=databaseApproved?Number(permission.risk_pct):.25;
   const write=enabled?providerFactory(token,{fetcher,allowWrites:true}):null;
+  const ranked=[];
+  let freshAudit=null;
+  if(enabled){
+   const audits=await sql`SELECT observed_at,observations->0->'broker_reconciliation' AS audit FROM sentinel_v3_shadow_cycles WHERE execution_enabled=false AND observations->0->>'account_scope'=${a.id} ORDER BY observed_at DESC LIMIT 1`;
+   freshAudit=audits[0];
+  }
   if(enabled){
     // Cap the controlled unverified trial at four new signal entries per UTC
     // day, independently of its 1% daily equity-loss guard.
@@ -212,7 +221,7 @@ async function runCloudCycle(sql,{now=Date.now(),env=process.env,fetcher=fetch,p
   // Sample only closed broker bars. Never substitute stored partial research bars
   // for an unavailable broker feed when deciding a live DEMO entry.
   for(const symbol of symbols){
-   const row={symbol,status:"NO_SIGNAL_OR_UNAVAILABLE",trades_submitted:0,entry_scope:"FOREX_EX_EURUSD",executor_release:"FOREX_TRIAL_V11_TRANSITION"};
+   const row={symbol,status:"NO_SIGNAL_OR_UNAVAILABLE",trades_submitted:0,entry_scope:"SMART_12_EX_BTC_EURUSD",executor_release:"V11_SMART_ENTRY_TRIAL",universe_size:universe.length,batch_size:symbols.length};
    report.observations.push(row);
    try{
     // Keep diagnostic quotes independent from candle coverage. Bound recovery
@@ -281,59 +290,88 @@ async function runCloudCycle(sql,{now=Date.now(),env=process.env,fetcher=fetch,p
     row.source_evidence=signal.evidence||"UNVERIFIED_SOURCE_HYPOTHESIS";
     row.edge_verified=false;
     row.weekly_priority=signal.weekly_priority;
-    // Permit other symbols while protecting existing MT5 positions.
-    // Unknown instrument tags or >1 existing account risk exposure fail closed.
-    const occupied=(items)=>items.some(x=>!x||typeof x.symbol!=="string"||
-      x.symbol.toUpperCase()===symbol.toUpperCase());
-    if(positions.length+orders.length>=2||occupied(positions)||occupied(orders)){
-      row.status="ACCOUNT_CAP_OR_SYMBOL_HAS_POSITION";continue;
-    }
-    if(!quote||!specResult?.spec){row.status="BROKER_CONTRACT_UNAVAILABLE";continue}
-    const ready=c.preflight({signal,quote,spec:specResult.spec,equity,
-      accountCurrency:account.account?.currency,riskPct,now});
-    if(!ready.ok){row.status=ready.reason;continue}
-    row.risk_at_stop=Number(ready.risk.toFixed(2));
-    if(!forexEntryAllowed(symbol,ready.request,catalog)){row.status="FOREX_ENTRY_SCOPE_BLOCKED";continue}
     if(!enabled){row.status="SHADOW_SIGNAL_RESEARCH_NOT_APPROVED";continue}
-    // The engine is deliberately a controlled unverified DEMO trial, never
-    // automatically promoted from Sentinel's unverified OHLC hypotheses.
-    const digest=c.keyFor(a.id,signal),comment="STC-"+digest.slice(0,16);
-    const reservation=await sql`INSERT INTO sentinel_cloud_trader_intents
-     (account_id,signal_hash,symbol,family,side,bar_time,comment,status)
-     VALUES(${a.id},${digest},${symbol},${signal.family},${row.side},${new Date(signal.bar_time).toISOString()},
-     ${comment},'RESERVED') ON CONFLICT(account_id,signal_hash) DO NOTHING RETURNING signal_hash`;
-    if(!reservation.length){row.status="SIGNAL_ALREADY_RESERVED";continue}
-    // Re-check immediately before broker submission; do not rely on a stale
-    // position snapshot taken before candle/spec requests.
-    const [latestAccount,latestOrders]=await Promise.all([read.account(a.id),read.orders(a.id)]);
-    if(!forexEntryAllowed(symbol,ready.request,catalog)||latestAccount?.id!==a.id||latestAccount?.isDemo!==true||latestAccount?.status!=="online"||
-       latestAccount.account?.accountType!=="demo"||
-       strictPositions(latestAccount.positions).length+strictOrders(latestOrders).length>=2||
-       occupied(strictPositions(latestAccount.positions))||occupied(strictOrders(latestOrders))){
-      row.status="STATE_CHANGED_BEFORE_ORDER";
-      await sql`UPDATE sentinel_cloud_trader_intents SET status='NOT_SENT',updated_at=NOW()
-       WHERE account_id=${a.id} AND signal_hash=${digest}`;
-      break;
-    }
-    await sql`UPDATE sentinel_cloud_trader_intents SET status='SUBMITTING',updated_at=NOW()
-     WHERE signal_hash=${digest} AND account_id=${a.id}`;
-    try{
-     const placed=await write.submit(a.id,{...ready.request,comment},digest);
-     // Even a provider 201 only proves its response, not a confirmed booked
-     // broker deal. Reconciliation will check matching broker comment/ticket.
-     row.status="ACK_PENDING_RECONCILIATION";row.trades_submitted=1;report.orders_sent++;
-     await sql`UPDATE sentinel_cloud_trader_intents SET status='ACK_PENDING_RECONCILIATION',
-      broker_ticket=${String(placed?.ticket||"")},updated_at=NOW() WHERE account_id=${a.id} AND signal_hash=${digest}`;
-    }catch(e){
-     // Explicit errors and ambiguous timeouts are both terminal here: no retry.
-     row.status="BROKER_OUTCOME_UNKNOWN";
-     await sql`UPDATE sentinel_cloud_trader_intents SET status='UNKNOWN',updated_at=NOW(),
-      error_code=${clean(e.message)} WHERE account_id=${a.id} AND signal_hash=${digest}`;
-    }
-    // One logical trial order at most per cycle.
-    break;
+    if(positions.length!==0||orders.length!==0||!flatAudit(freshAudit,Date.now())){row.status="FLAT_BROKER_AUDIT_REQUIRED";continue}
+    if(!specResult?.spec){row.status="BROKER_CONTRACT_UNAVAILABLE";continue}
+    if(!universe.includes(symbol)){row.status="SMART_SCOPE_BLOCKED";continue}
+    const policy=await sql`SELECT public.sentinel_demo_entry_allowed(${a.id},${symbol}) AS allowed`;
+    if(policy[0]?.allowed!==true){row.status="DB_ENTRY_POLICY_BLOCKED";continue}
+    row.status="SOURCE_SIGNAL_CANDIDATE";
+    ranked.push({symbol,row,signal,m15,h1,spec:specResult.spec});
    }catch(e){row.status="DATA_OR_PREFLIGHT_ERROR";row.error_code=clean(e.message)}
   }
+  if(enabled&&ranked.length&&Date.now()+22000<historyDeadline){
+   const perf=await sql`SELECT symbol,family,count(*)::int AS count,coalesce(sum(greatest(profit+swap+commission,0)),0)::float8 AS gain,coalesce(sum(greatest(-(profit+swap+commission),0)),0)::float8 AS loss FROM sentinel_cloud_trader_fills WHERE account_id=${a.id} AND currency=${account.account?.currency} AND close_time>now()-interval '90 days' GROUP BY symbol,family`;
+   const proof=await streamProbeV2(token,a.id,ranked.map(x=>x.symbol),{budgetMs:8000});
+   const at=Date.now(),eligible=[];
+   for(const x of ranked){
+    const tick=validProofTick(proof,x.symbol,at),r=rankTrial({...x,tick,currency:account.account?.currency,performance:perf.find(p=>p.symbol===x.symbol&&p.family===x.signal.family),now:at});
+    x.row.stream_status=proof.status;
+    if(!r.ok){x.row.status=r.reason;continue}
+    const pre=c.preflight({signal:x.signal,quote:tick,spec:x.spec,equity,accountCurrency:account.account?.currency,riskPct,now:at});
+    if(!pre.ok){x.row.status=pre.reason;continue}
+    const safety=finalRiskCheck(pre.request,tick,x.spec,equity,riskPct);
+    if(!safety.ok){x.row.status=safety.reason;continue}
+    x.row.opportunity_score=r.score;x.row.score_components=r.components;x.row.historical_trades=r.historical_trades;x.row.history_supported=r.history_supported;x.row.status="RANKED_ELIGIBLE_DEMO";
+    eligible.push({...x,score:r.score});
+   }
+   eligible.sort((a,b)=>b.score-a.score||SMART.indexOf(a.symbol)-SMART.indexOf(b.symbol));
+   const best=eligible[0];
+   if(best){
+    const {symbol,row,signal}=best;
+    for(const x of eligible.slice(1))x.row.status="LOWER_RANKED_OPPORTUNITY";
+    const [latestAccount,latestOrders,latestSpec,latestCatalog]=await Promise.all([read.account(a.id),read.orders(a.id),read.spec(a.id,symbol),read.symbols(a.id)]);
+    const approval=await sql`SELECT account_id,expected_last4,expected_server,enabled,expires_at,risk_pct FROM sentinel_cloud_trader_authorizations WHERE account_id=${a.id} LIMIT 1`;
+    const q=await sql`SELECT observed_at,observations->0->'broker_reconciliation' AS audit FROM sentinel_v3_shadow_cycles WHERE execution_enabled=false AND observations->0->>'account_scope'=${a.id} ORDER BY observed_at DESC LIMIT 1`;
+    const finalEquity=Number(latestAccount?.account?.equity),riskNow=Number(approval[0]?.risk_pct);
+    const stillSafe=latestAccount?.id===a.id&&latestAccount?.broker==="mt5"&&latestAccount?.isDemo===true&&latestAccount?.status==="online"&&latestAccount?.account?.accountType==="demo"&&latestAccount?.readOnly!==true&&(!latestAccount.server||String(latestAccount.server)===String(a.server||""))&&latestAccount.account.currency===account.account.currency&&strictPositions(latestAccount.positions).length===0&&strictOrders(latestOrders).length===0&&smartUniverse(latestCatalog).includes(symbol)&&Number.isFinite(finalEquity)&&finalEquity>=start*.99&&riskNow>0&&riskNow<=riskPct&&c.authorizedFusionDemo(approval[0],a,Date.now())&&flatAudit(q[0],Date.now())&&Date.now()+15000<historyDeadline;
+    if(!stillSafe)row.status="FINAL_DEMO_STATE_CHANGED";
+    else {
+     const verified=await streamProbeV2(token,a.id,[symbol],{budgetMs:8000});
+     const checkedAt=Date.now(),tick=validProofTick(verified,symbol,checkedAt),spec=latestSpec?.spec;
+     const reRank=rankTrial({...best,tick,spec,currency:latestAccount.account.currency,performance:perf.find(p=>p.symbol===symbol&&p.family===signal.family),now:checkedAt});
+     const ready=reRank.ok?c.preflight({signal,quote:tick,spec,equity:finalEquity,accountCurrency:latestAccount.account.currency,riskPct:riskNow,now:checkedAt}):{ok:false,reason:reRank.reason};
+     const safety=ready.ok?finalRiskCheck(ready.request,tick,spec,finalEquity,riskNow):ready;
+     if(!ready.ok||!safety.ok)row.status=safety.reason||ready.reason;
+     else {
+      const digest=c.keyFor(a.id,signal),comment="STC-"+digest.slice(0,16);
+      const reserved=await sql`INSERT INTO sentinel_cloud_trader_intents(account_id,signal_hash,symbol,family,side,bar_time,comment,status)
+       SELECT ${a.id},${digest},${symbol},${signal.family},${row.side},${new Date(signal.bar_time).toISOString()},${comment},'RESERVED'
+       WHERE public.sentinel_demo_entry_allowed(${a.id},${symbol})
+       AND EXISTS(SELECT 1 FROM sentinel_cloud_trader_lease WHERE worker_name=${SERVICE} AND lease_owner=${owner} AND lease_until>NOW()+INTERVAL '30 seconds')
+       AND EXISTS(SELECT 1 FROM sentinel_cloud_trader_authorizations WHERE account_id=${a.id} AND enabled=true AND expires_at>NOW()+INTERVAL '30 seconds' AND risk_pct>=${riskNow} AND risk_pct<=0.25)
+       AND NOT EXISTS(SELECT 1 FROM sentinel_cloud_trader_intents WHERE account_id=${a.id} AND status IN ('RESERVED','SUBMITTING','UNKNOWN','ACK_PENDING_RECONCILIATION'))
+       AND (SELECT count(*) FROM sentinel_cloud_trader_intents WHERE account_id=${a.id} AND created_at>=DATE_TRUNC('day',NOW()) AND status<>'NOT_SENT')<4
+       ON CONFLICT(account_id,signal_hash) DO NOTHING RETURNING signal_hash`;
+      if(reserved.length!==1)row.status="RESERVATION_OR_LEASE_BLOCKED";
+      else {
+       const cancel=async()=>sql`UPDATE sentinel_cloud_trader_intents SET status='NOT_SENT',updated_at=NOW() WHERE account_id=${a.id} AND signal_hash=${digest} AND status IN ('RESERVED','SUBMITTING')`;
+       if(!validProofTick(verified,symbol,Date.now(),10000)||Date.now()+12000>=historyDeadline){row.status="FINAL_QUOTE_EXPIRED_NOT_SENT";await cancel()}
+       else {
+        const armed=await sql`UPDATE sentinel_cloud_trader_intents SET status='SUBMITTING',updated_at=NOW()
+         WHERE account_id=${a.id} AND signal_hash=${digest} AND status='RESERVED'
+         AND public.sentinel_demo_entry_allowed(${a.id},${symbol})
+         AND EXISTS(SELECT 1 FROM sentinel_cloud_trader_lease WHERE worker_name=${SERVICE} AND lease_owner=${owner} AND lease_until>NOW()+INTERVAL '25 seconds')
+         AND EXISTS(SELECT 1 FROM sentinel_cloud_trader_authorizations WHERE account_id=${a.id} AND enabled=true AND expires_at>NOW()+INTERVAL '25 seconds' AND risk_pct>=${riskNow} AND risk_pct<=0.25)
+         RETURNING signal_hash`;
+        if(armed.length!==1||!validProofTick(verified,symbol,Date.now(),10000)){row.status="FINAL_FENCE_OR_QUOTE_BLOCKED_NOT_SENT";await cancel()}
+        else {
+         row.risk_at_stop=Number(safety.risk.toFixed(2));row.opportunity_score=reRank.score;
+         try {
+          const placed=await write.submit(a.id,{...ready.request,comment},digest);
+          row.status="ACK_PENDING_RECONCILIATION";row.trades_submitted=1;report.orders_sent++;
+          await sql`UPDATE sentinel_cloud_trader_intents SET status='ACK_PENDING_RECONCILIATION',broker_ticket=${String(placed?.ticket||"")},updated_at=NOW() WHERE account_id=${a.id} AND signal_hash=${digest} AND status='SUBMITTING'`;
+         }catch(e){
+          row.status="BROKER_OUTCOME_UNKNOWN";
+          await sql`UPDATE sentinel_cloud_trader_intents SET status='UNKNOWN',updated_at=NOW(),error_code=${clean(e.message)} WHERE account_id=${a.id} AND signal_hash=${digest} AND status='SUBMITTING'`;
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  }else if(ranked.length){for(const x of ranked)x.row.status="FINAL_RANK_BUDGET_EXHAUSTED"}
   // A successful account login does not mean market-data requests succeeded.
   // Surface a degraded condition when all eligible broker candle requests fail.
   if(report.observations.length>0&&report.observations.every(x=>x.status==="DATA_OR_PREFLIGHT_ERROR")){
@@ -346,7 +384,7 @@ async function runCloudCycle(sql,{now=Date.now(),env=process.env,fetcher=fetch,p
     report.reason="CLOSED_BAR_HISTORY_NOT_READY";
     return report;
   }
-  report.status="COMPLETED";report.reason=enabled?"INDEPENDENT_MT5_DEMO_TRIAL":"BROKER_SHADOW_RESEARCH_ONLY";
+  report.status="COMPLETED";report.reason=enabled?"V11_SMART_ENTRY_DEMO_TRIAL":"BROKER_SHADOW_RESEARCH_ONLY";
   return report;
  }catch(e){report.status="ERROR";report.reason=clean(e.message);return report}
  finally{

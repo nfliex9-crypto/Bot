@@ -1,0 +1,31 @@
+"use strict";
+const test=require("node:test"),assert=require("node:assert/strict");
+const {validProofTick,flatAudit,rankTrial,finalRiskCheck}=require("../worker/cloud-trader/smart-entry.js");
+const {validateStreamTick,brokerClock,streamProbeV2}=require("../worker/cloud-trader/broker-ticks.js");
+function rankTests(){
+ let n=0;const ck=(b,s)=>{if(!b)throw Error("TEST:"+s);n++};
+ const now=Date.parse("2026-12-03T09:30:00Z");
+ const m15=Array.from({length:120},(_,i)=>({time:now-(120-i)*900000,open:100+i*.01,high:100+i*.01+.03,low:100+i*.01-.02,close:100+i*.01+.01}));
+ const end=Math.floor(now/3600000)*3600000,h1=Array.from({length:100},(_,i)=>({time:end-(100-i)*3600000,close:100+i*.05}));
+ const mid=m15.at(-1).close,spec={name:"XAUUSD",specSource:"broker",tickValueCurrency:{source:"wire",code:"EUR"},tickValueAccount:1,tickSize:.01,point:.01,volumeMin:.01,volumeMax:1,volumeStep:.01,stopLevel:2,freezeLevel:3};
+ const tick={symbol:"XAUUSD",source_at:now-1000,bid:mid-.005,ask:mid+.005,broker_clock_verified:true};
+ const x={symbol:"XAUUSD",signal:{symbol:"XAUUSD",family:"pdf_sweep_bos",side:1,atr:.1,stop_atr:1.5,bar_time:m15.at(-1).time,reference_close:mid},m15,h1,tick,spec,currency:"EUR",now};
+ const r=rankTrial(x);ck(r.ok&&r.score<=85&&!r.history_supported,"source ranking");
+ ck(rankTrial({...x,performance:{count:30,gain:2,loss:1}}).score>r.score,"history evidence");
+ ck(!rankTrial({...x,signal:{...x.signal,family:"trend_pullback"}}).ok,"unchanged source policy");
+ ck(!rankTrial({...x,tick:{...tick,source_at:now-16000}}).ok,"stale tick");
+ ck(!rankTrial({...x,spec:{...spec,freezeLevel:undefined}}).ok,"missing freeze");
+ ck(!rankTrial({...x,spec:{...spec,tickValueCurrency:{code:"EUR",source:"override"}}}).ok,"no override");
+ ck(!rankTrial({...x,m15:m15.filter((_,i)=>i!==117)}).ok,"recent gap");
+ ck(!rankTrial({...x,tick:{...tick,bid:mid-.03,ask:mid+.03}}).ok,"spread");
+ const proof={status:"ALL_BROKER_CLOCKS_OBSERVED",ticks:{XAUUSD:tick},transport:{rejected:0}};
+ ck(validProofTick(proof,"XAUUSD",now)===tick,"verified tick");ck(validProofTick({...proof,status:"STREAM_SUBSCRIPTION_ERROR"},"XAUUSD",now)===null,"bad transport");ck(validProofTick(proof,"XAUUSD",now+20000)===null,"stale");
+ const audit={status:"MATCHED_READ_ONLY",book_verified:true,history_complete:true,order_history_complete:true,positions:0,pending_orders:0,unknown:0,unowned_positions:0,fill_mismatches:0,partial_or_ambiguous:0,confirmed_open:0,confirmed_closed:17,matching_fill_amounts:17};
+ ck(flatAudit({audit,observed_at:new Date(now-300000).toISOString()},now),"flat");ck(!flatAudit({audit:{...audit,positions:1},observed_at:new Date(now).toISOString()},now),"position");ck(!flatAudit({audit,observed_at:new Date(now-500000).toISOString()},now),"old audit");
+ const req={side:"BUY",volume:.1,stopLoss:100,takeProfit:102},q={bid:101,ask:101.01};
+ ck(finalRiskCheck(req,q,spec,5000,.25).ok,"risk within cap");ck(!finalRiskCheck({...req,volume:.2},q,spec,5000,.25).ok,"rounded risk over cap");ck(!finalRiskCheck({...req,stopLoss:100.995},q,spec,5000,.25).ok,"price grid");ck(!finalRiskCheck({...req,stopLoss:100.99},q,spec,5000,.25).ok,"freeze");
+ return n;
+}
+test("V11 actual-source ranking, clock, account audit and rounded stop risk",()=>{assert.equal(rankTests(),18);assert.equal(rankTests(),18)});
+test("broker clock cannot be fabricated from a REST quote",()=>{const now=Date.parse("2026-12-03T09:30:00Z"),event={type:"tick",accountId:"demo",symbol:"XAUUSD",bid:100,ask:101,timestamp:new Date(now).toISOString(),brokerTime:"2026-12-03T10:30:00+01:00",stale:false};assert.ok(validateStreamTick(event,"demo",["XAUUSD"],now));assert.equal(brokerClock(event),true);assert.equal(brokerClock({...event,brokerTime:undefined}),false);assert.equal(validateStreamTick({...event,stale:true},"demo",["XAUUSD"],now),null);});
+test("fake socket: matched verified ticks, no real network",async()=>{const now=Date.parse("2026-12-03T09:30:00Z");const listeners={};const socket={addEventListener:(name,fn)=>listeners[name]=fn,send:()=>{listeners.message({data:JSON.stringify({type:"tick",accountId:"demo",symbol:"XAUUSD",bid:100,ask:101,timestamp:new Date(now).toISOString(),brokerTime:new Date(now).toISOString(),stale:false})})},close:()=>{}};const promise=streamProbeV2("fake_test_token_only","demo",["XAUUSD"],{clock:()=>now,socketFactory:()=>socket});listeners.open();const proof=await promise;assert.equal(proof.status,"ALL_BROKER_CLOCKS_OBSERVED");assert.ok(validProofTick(proof,"XAUUSD",now));});
