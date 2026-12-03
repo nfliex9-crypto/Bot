@@ -26,6 +26,7 @@ function labView(cycle,states,summary,parity){
  strategies:arr(p.strategies).slice(0,100).filter(x=>SYMBOLS.has(x.symbol)).map(x=>({symbol:x.symbol,candidate:clean(x.candidate,80),n:num(x.n),days:num(x.days),expectancy:num(x.expectancy_stress_r),pf:num(x.profit_factor_stress),drawdown:num(x.drawdown_r),stage:clean(x.stage,80)})),
  correlations:arr(p.correlations).slice(0,20).filter(x=>SYMBOLS.has(x.a)&&SYMBOLS.has(x.b)).map(x=>({a:x.a,b:x.b,n:num(x.n),r:num(x.r),status:clean(x.status,80)})),
  providers:Object.entries(p.external||{}).filter(([k])=>["coinbase","ecb","fed"].includes(k)).map(([k,x])=>({name:k,status:clean(x.status,80),at:stamp(x.observed_at),bars:num(x.bars)})),
+ decision_matches:arr(p.decision_matches).slice(0,30).filter(x=>SYMBOLS.has(x.symbol)).map(x=>({symbol:x.symbol,side:clean(x.side,12),family:clean(x.family,64),observed_at:stamp(x.observed_at),issued:stamp(x.issued),probability:num(x.probability),alignment:clean(x.alignment,30)})),
  calendar_status:clean(p.calendar?.status,80),events:arr(p.calendar?.events).slice(0,20).map(x=>({title:clean(x.title,180),at:stamp(x.at),date:clean(x.date,30),impact:clean(x.impact,20)})),
  news:arr(p.external?.fed?.items).slice(0,10).map(x=>({title:clean(x.title,240),at:stamp(x.at)})),
  parity:arr(parity).filter(x=>SYMBOLS.has(x.symbol)).map(x=>({symbol:x.symbol,matched:num(x.matched),within:num(x.within),max_bps:num(x.max_bps),at:stamp(x.latest)}))}};

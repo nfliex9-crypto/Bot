@@ -50,6 +50,7 @@ function renderMinuteResearch(){
  const section=(name,heads,rows)=>{panel.append(mk("h3","",name));const e=mk("div","table-wrap");table(e,heads,rows);panel.append(e);};
  section("Latest minute observations",["Market","Closed candles","Samples","Last bar","Forward forecast"],list(m.markets).map(x=>[x.symbol,integer(x.bars),integer(x.samples),date(x.latest),x.prospective?"Recorded":"Not recorded"]));
  section("Forward model evidence",["Market","Samples","Days","Brier (lower is better)","Accuracy","Stage"],list(l.forecasts).map(x=>[x.symbol,integer(x.n),integer(x.days),fmt(x.brier,4),typeof x.accuracy==="number"?fmt(100*x.accuracy,1)+"%":"—",short(x.stage)]));
+ section("Forecast vs recorded demo decision",["Market","Broker side","Probability up","Alignment","Decision UTC"],list(l.decision_matches).map(x=>[x.symbol,x.side,typeof x.probability==="number"?fmt(100*x.probability,1)+"%":"—",short(x.alignment),date(x.observed_at)]));
  section("Simulated strategy / exit trials",["Market","Rule / exit","Trades","Stress R","Stress PF","Drawdown R","Stage"],list(l.strategies).slice(0,25).map(x=>[x.symbol,short(x.candidate),integer(x.n),fmt(x.expectancy),fmt(x.pf),fmt(x.drawdown),short(x.stage)]));
  panel.append(mk("p","muted","Hypothetical 0.10R friction stress, not measured broker costs. No execution authorization."));
  section("Cross-market research",["Pair","Aligned 5m returns","Correlation","Evidence"],list(l.correlations).map(x=>[x.a+" / "+x.b,integer(x.n),fmt(x.r),short(x.status)]));

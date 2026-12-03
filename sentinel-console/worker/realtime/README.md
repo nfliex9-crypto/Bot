@@ -3,3 +3,10 @@ Continuous outbound broker WebSocket, no order endpoints and no changes to incum
 Deploy Node 24, start node worker/realtime/stream-worker.cjs; use isolated schema role STREAM_DATABASE_URL and existing encrypted TickerAll config, no credentials logged. One persistent service, no public HTTP port. Review storage regularly; no raw ticks persisted. 
 
 Free Render preview: run the same streaming worker with the platform PORT variable. Public GET / and /health expose only coarse connection status and never account/market data. Free instances may sleep after 15 minutes without inbound traffic; this is not an always-on guarantee. Do not generate artificial keepalive traffic to bypass hosting limits. Use a paid background worker or already-available always-on host for reliable unattended service.
+
+## Research lab and deployment boundaries
+- M1: every minute, priority XAUUSD/NAS100 plus two rotating markets; record forward next-close forecasts separately from backfilled training.
+- Lab: every five minutes, simulate four families and three exits. Entries must be registered before their future minute; conservative stop-first handling. Stress costs are hypothetical, never broker-verified. No automatic execution or strategy promotion.
+- Compare actual recorded demo signals against already-issued forecasts; no signal backfill. The restricted view contains no account IDs or credentials. Existing order worker and risk settings unchanged.
+- Compare M1 aggregation with direct M5 range bars every 15 minutes on XAUUSD/NAS100; evidence only. Independent Coinbase spot and ECB daily context never replace the broker price. BLS/Fed data explicitly distinguishes verified snapshot from fresh feed.
+- Dashboard preview remains Vercel-authenticated; no production alias changes. Twelve Data credential is present in legacy project but non-retrievable. OANDA practice token unavailable. Live promotion remains gated by sufficient forward evidence, actual friction verification and flat reconciled demo position state.
