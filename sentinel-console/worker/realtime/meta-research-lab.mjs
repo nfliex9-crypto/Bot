@@ -1,4 +1,5 @@
 import {MIN,barsFrom,returns,correlation,generateSpecs,specId,candidate,outcome,score,forecastScore,forecastOutcome} from "./meta-research-core.mjs";
+import {collectH1} from "./meta-h1-context.mjs";
 import {economic,ecb,fedNews,eventResponse} from "./meta-public-context.mjs";
 const iso=t=>new Date(t).toISOString(), obj=v=>typeof v==="string"?JSON.parse(v):v;
 async function sql(q,params=[]){
@@ -57,7 +58,8 @@ async function run(slot){
   const decisions=[]; // Do not join Fusion decision records to MetaQuotes evidence.
   const decision_matches=decisions.map(x=>({...x,alignment:Number(x.probability)===.5?"NEUTRAL":((Number(x.probability)>.5)===(x.side==="LONG")?"AGREES":"DISAGREES"),execution_enabled:false}));
   const decision_research=forecastsSummary.map(x=>({symbol:x.symbol,status:x.stage==="REVIEW_REQUIRED"?"REVIEW_REQUIRED_NO_AUTOMATIC_EXECUTION":"NOT_ENOUGH_FORWARD_EVIDENCE",samples:x.n,brier:x.brier,execution_enabled:false}));
-  report={status:"RESEARCH_ACTIVE",as_of:slotIso,markets:bars.size,generated_specs:specs.length,new_forecasts:newForecasts.length,new_trials:newTrials.length,evaluated_forecasts:forecastUpdates.length,evaluated_trials:trialUpdates.length,forecasts:forecastsSummary,strategies,correlations:pairs,external,calendar,event_studies,decision_research,decision_matches,upcoming_events:events,news_window:events.some(e=>Math.abs(Date.parse(e.at)-slot)<=30*MIN),execution_enabled:false,orders_sent:0};
+  let ml_context;try{ml_context=await collectH1(sql,slot)}catch(_){ml_context={status:'FEATURE_CONTEXT_UNAVAILABLE',execution_enabled:false};}
+  report={status:"RESEARCH_ACTIVE",ml_context,as_of:slotIso,markets:bars.size,generated_specs:specs.length,new_forecasts:newForecasts.length,new_trials:newTrials.length,evaluated_forecasts:forecastUpdates.length,evaluated_trials:trialUpdates.length,forecasts:forecastsSummary,strategies,correlations:pairs,external,calendar,event_studies,decision_research,decision_matches,upcoming_events:events,news_window:events.some(e=>Math.abs(Date.parse(e.at)-slot)<=30*MIN),execution_enabled:false,orders_sent:0};
   await sql("INSERT INTO sentinel_stream.meta_lab_summary(id,observed_at,payload) VALUES(1,$1,$2::jsonb) ON CONFLICT(id) DO UPDATE SET observed_at=EXCLUDED.observed_at,payload=EXCLUDED.payload WHERE sentinel_stream.meta_lab_summary.observed_at<EXCLUDED.observed_at",[slotIso,JSON.stringify(report)]);
   if(new Date(slot).getUTCMinutes()===0){await sql("DELETE FROM sentinel_stream.meta_lab_cycles WHERE slot<now()-interval '7 days'").catch(()=>[]);await sql("DELETE FROM sentinel_stream.meta_external_context WHERE observed_at<now()-interval '7 days'").catch(()=>[]);await sql("DELETE FROM sentinel_stream.meta_forecasts WHERE issued<now()-interval '30 days'").catch(()=>[]);await sql("DELETE FROM sentinel_stream.meta_lab_trials WHERE issued<now()-interval '30 days'").catch(()=>[]);}
  }catch(_){report={status:"RESEARCH_BLOCKED",execution_enabled:false,orders_sent:0};}

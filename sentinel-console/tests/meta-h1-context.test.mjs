@@ -1,0 +1,6 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {normalizeH1,aggregate,snapshot} from '../worker/realtime/meta-h1-context.mjs';
+const h=3600000,t=Date.parse('2026-12-01T00:00:00Z');
+const rows=Array.from({length:48},(_,i)=>({bar_time:new Date(t+i*h).toISOString(),fetched_at:new Date(t+(i+1)*h).toISOString(),open:100+i,high:102+i,low:99+i,close:101+i}));
+test('features use only closed available bars and complete higher buckets',()=>{const now=t+24*h+1;const a=snapshot(rows,now),b=snapshot(rows.slice(0,24),now);assert.deepEqual(a,b);assert.equal(a.features.available_h1,24);assert.equal(a.features.available_h4,6);assert.equal(a.features.available_d1,1);assert.equal(a.features.model_prediction,null);assert.equal(a.features.execution_enabled,false);});
+test('gaps and stale data fail closed',()=>{const now=t+24*h+1;assert.equal(snapshot(rows.filter((_,i)=>i!==22),now),null);assert.equal(snapshot(rows.slice(0,20),now),null);assert.equal(aggregate(normalizeH1(rows.filter((_,i)=>i!==1),now),4*h).length,5);});
+test('bar not retrieved before decision is rejected',()=>{const now=t+24*h+1;const r=rows.map((x,i)=>i===23?{...x,fetched_at:new Date(now+1).toISOString()}:x);assert.equal(snapshot(r,now),null);});
