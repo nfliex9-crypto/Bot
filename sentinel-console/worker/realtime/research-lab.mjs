@@ -30,15 +30,14 @@ async function run(slot){
   // Actual issue time precedes target bar start; late jobs don't claim forward forecasts.
   if(now<slot+MIN){
    for(const [symbol,series] of bars){
-    const last=series.at(-1);if(last.t+MIN!==slot)continue;
-    if(typeof last.p==="number"&&Number.isFinite(last.p)&&last.p>=0&&last.p<=1)newForecasts.push({symbol,issued:iso(now),target:iso(slot+MIN),payload:{p:last.p,reference:last.c,target:slot+MIN,source_bar:last.t,issued:now,execution_enabled:false}});
+    const last=series.at(-1),decisionSlot=last.t+MIN;if(slot-decisionSlot<0||slot-decisionSlot>MIN)continue;
     for(const spec of specs){const id=specId(spec);if(retired.has(symbol+"|"+id))continue;
-     const c=candidate(series,spec,slot);if(c)newTrials.push({symbol,candidate:id,issued:iso(now),entry_at:iso(c.entry),spec,payload:c});}
+     const c=candidate(series,spec,decisionSlot);if(c){c.entry=slot+MIN;newTrials.push({symbol,candidate:id,issued:iso(now),entry_at:iso(c.entry),spec,payload:c});}}
    }
   }
   if(Date.now()>=slot+MIN){newForecasts.length=0;newTrials.length=0;}
   if(newForecasts.length)await sql("INSERT INTO sentinel_stream.lab_forecasts(symbol,issued,target,payload) SELECT symbol,issued,target,payload FROM jsonb_to_recordset($1::jsonb) AS x(symbol text,issued timestamptz,target timestamptz,payload jsonb) ON CONFLICT DO NOTHING",[JSON.stringify(newForecasts)]);
-  if(newTrials.length&&Date.now()<slot+MIN)await sql("INSERT INTO sentinel_stream.lab_trials(symbol,candidate,issued,entry_at,spec,payload) SELECT symbol,candidate,issued,entry_at,spec,payload FROM jsonb_to_recordset($1::jsonb) AS x(symbol text,candidate text,issued timestamptz,entry_at timestamptz,spec jsonb,payload jsonb) ON CONFLICT DO NOTHING",[JSON.stringify(newTrials)]);
+  if(newTrials.length&&Date.now()<slot+MIN)await sql("INSERT INTO sentinel_stream.lab_trials(symbol,candidate,issued,entry_at,spec,payload) SELECT symbol,candidate,issued,entry_at,spec,payload FROM jsonb_to_recordset($1::jsonb) AS x(symbol text,candidate text,issued timestamptz,entry_at timestamptz,spec jsonb,payload jsonb) WHERE now()<entry_at ON CONFLICT DO NOTHING",[JSON.stringify(newTrials)]);
   // SQL summaries avoid sending all stored outcomes back to the function.
   const [fStats,tStats]=await Promise.all([
    sql("SELECT symbol,count(*)::int AS n,count(DISTINCT (issued AT TIME ZONE 'UTC')::date)::int AS days,avg(power((payload->>'p')::double precision-(outcome->>'y')::double precision,2)) AS brier,avg((CASE WHEN ((payload->>'p')::double precision>=.5)=((outcome->>'y')::int=1) THEN 1 ELSE 0 END)::float) AS accuracy FROM sentinel_stream.lab_forecasts WHERE status='RESOLVED' AND issued>=now()-interval '30 days' GROUP BY symbol"),

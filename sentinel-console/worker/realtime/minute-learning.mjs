@@ -87,7 +87,15 @@ async function run(slot){
     if(r.observations.length){
      await sql("WITH s AS (INSERT INTO sentinel_stream.m1_state(symbol,bar_time,model) VALUES($1,$2,$3::jsonb) ON CONFLICT(symbol) DO UPDATE SET bar_time=EXCLUDED.bar_time,model=EXCLUDED.model WHERE sentinel_stream.m1_state.bar_time<EXCLUDED.bar_time RETURNING symbol) INSERT INTO sentinel_stream.m1_observations(symbol,minute,payload) SELECT s.symbol,(j->>'minute')::timestamptz,j FROM s CROSS JOIN jsonb_array_elements($4::jsonb) j ON CONFLICT DO NOTHING",[symbol,iso(r.model.last),JSON.stringify(r.model),JSON.stringify(r.observations)]);
     }
-    return {symbol,status:"M1_READY",closed_bars:bars.length,new_bars:r.observations.length,samples:r.model.n,latest_bar:iso(bars.at(-1).time),age_ms:slot-bars.at(-1).time-MIN};
+    // Record a real-time forecast of the next closed bar, never a backfilled prediction.
+    // The target minute has already begun by a few seconds: this is forecast scoring, NOT a trade fill.
+    const pending=r.model.pending,issued=Date.now();
+    let prospective=false;
+    if(pending?.time===slot-MIN&&issued>=slot&&issued-slot<=10000){
+     const payload={p:pending.prob,reference:pending.close,target:slot,source_bar:pending.time,issued,horizon:"NEXT_CLOSE_NOT_TRADABLE_AT_OPEN",execution_enabled:false};
+     try{const ins=await sql("INSERT INTO sentinel_stream.lab_forecasts(symbol,issued,target,payload) SELECT $1,$2,$3,$4::jsonb WHERE now()<$3::timestamptz+interval '10 seconds' ON CONFLICT DO NOTHING RETURNING symbol",[symbol,iso(issued),iso(slot),JSON.stringify(payload)]);prospective=ins.length===1;}catch(_){}
+    }
+    return {symbol,status:"M1_READY",closed_bars:bars.length,new_bars:r.observations.length,samples:r.model.n,latest_bar:iso(bars.at(-1).time),age_ms:slot-bars.at(-1).time-MIN,prospective};
    }catch(e){return {symbol,status:e?.message==="RATE_LIMITED"?"RATE_LIMITED":"READ_OR_STORAGE_FAILED"}}
   }));
   report={status:results.some(x=>x.status==="M1_READY")?"LEARNING_ACTIVE":"DATA_BLOCKED",rows:results,execution_enabled:false,orders_sent:0};
