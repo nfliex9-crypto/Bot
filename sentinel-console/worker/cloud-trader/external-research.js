@@ -34,11 +34,12 @@ async function readExternal(symbol,tf,{fetcher=fetch,now=Date.now(),env=process.
   if(data.instrument!==pair+"_"+quote||data.granularity!==tf||!Array.isArray(data.candles))throw Error("EXTERNAL_IDENTITY_MISMATCH");
   return normalize(data.candles.filter(x=>x.complete===true).map(x=>({time:Date.parse(x.time),open:x.mid?.o,high:x.mid?.h,low:x.mid?.l,close:x.mid?.c})),tf,now);
  }]);
- if(env.TWELVE_DATA_API_KEY)plans.push(["TWELVE_DATA",async()=>{
+ const twelveKey=env.TWELVE_DATA_API_KEY||env.TWELVEDATA_API_KEY;
+ if(twelveKey)plans.push(["TWELVE_DATA",async()=>{
   const u=new URL("https://api.twelvedata.com/time_series");
   const interval={M5:"5min",M15:"15min",H1:"1h"}[tf];
-  u.search=new URLSearchParams({symbol:pair+"/"+quote,interval,outputsize:"120",timezone:"UTC",apikey:env.TWELVE_DATA_API_KEY});
-  const data=await request(fetcher,u.toString(),{Accept:"application/json"},timeoutMs);
+  u.search=new URLSearchParams({symbol:pair+"/"+quote,interval,outputsize:"120",timezone:"UTC"});
+  const data=await request(fetcher,u.toString(),{Accept:"application/json",Authorization:"apikey "+twelveKey},timeoutMs);
   if(data.status==="error"||data.meta?.symbol!==pair+"/"+quote||data.meta?.interval!==interval||!Array.isArray(data.values))throw Error("EXTERNAL_IDENTITY_MISMATCH");
   return normalize(data.values.map(x=>({time:typeof x.datetime==="string"&&/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(x.datetime)?Date.parse(x.datetime.replace(" ","T")+"Z"):NaN,open:x.open,high:x.high,low:x.low,close:x.close})),tf,now);
  }]);

@@ -254,7 +254,7 @@ async function researchCycle(sql,{now=new Date(),fetcher=fetchJSON}={}){
     notes.quote=observations.find(x=>x.status==="OBSERVED")||observations[0]||null;
     // One independently mapped metal/FX market per existing research cycle.
     // External reads run only with explicitly configured keys and never execute.
-    if(process.env.OANDA_PRACTICE_TOKEN||process.env.TWELVE_DATA_API_KEY){
+    if(process.env.OANDA_PRACTICE_TOKEN||process.env.TWELVE_DATA_API_KEY||process.env.TWELVEDATA_API_KEY){
       const extMarkets=symbols.filter(s=>["XAUUSD","XAGUSD","GBPUSD","USDJPY","AUDUSD","USDCAD","USDCHF","EURGBP"].includes(s));
       const symbol=extMarkets[Math.floor(now.getTime()/900000)%Math.max(1,extMarkets.length)];
       if(symbol)try{

@@ -25,6 +25,10 @@ function provider(token,{fetcher=fetch,allowWrites=false,timeoutMs=12000}={}){
   quote:(id,s)=>{if(!ACCOUNT.test(id)||!SYMBOL.test(s))throw Error("INVALID_ID_OR_SYMBOL");return call("GET",`/v1/accounts/${id}/symbols/${s}/quote`)},
   spec:(id,s)=>{if(!ACCOUNT.test(id)||!SYMBOL.test(s))throw Error("INVALID_ID_OR_SYMBOL");return call("GET",`/v1/accounts/${id}/symbols/${s}/spec`)},
   candles:(id,s,tf,hours)=>{if(!ACCOUNT.test(id)||!SYMBOL.test(s)||!["M1","M5","M15","H1"].includes(tf)||!Number.isInteger(hours)||hours<(["M1","M5"].includes(tf)?12:24)||hours>400)throw Error("INVALID_CANDLE_REQUEST");return call("GET",`/v1/accounts/${id}/candles?symbol=${encodeURIComponent(s)}&timeframe=${tf}&hours=${hours}`)},
+  candlesRange:(id,s,tf,from,to)=>{
+   if(!ACCOUNT.test(id)||!SYMBOL.test(s)||!["M1","M5","M15","H1"].includes(tf)||!Number.isSafeInteger(from)||!Number.isSafeInteger(to)||from<Date.UTC(1990,0,1)||to<=from||to-from>400*3600000||to>Date.now())throw Error("INVALID_CANDLE_RANGE");
+   return call("GET",`/v1/accounts/${id}/candles?symbol=${encodeURIComponent(s)}&timeframe=${tf}&from=${encodeURIComponent(new Date(from).toISOString())}&to=${encodeURIComponent(new Date(to).toISOString())}`);
+  },
   orders:id=>{if(!ACCOUNT.test(id))throw Error("INVALID_ACCOUNT_ID");return call("GET",`/v1/accounts/${id}/orders`)},
   history:id=>{if(!ACCOUNT.test(id))throw Error("INVALID_ACCOUNT_ID");return call("GET",`/v1/accounts/${id}/history`)},
   submit:(id,request,key)=>{if(!ACCOUNT.test(id))throw Error("INVALID_ACCOUNT_ID");return call("POST",`/v1/accounts/${id}/orders`,request,key)}

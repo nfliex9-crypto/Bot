@@ -7,3 +7,5 @@ Base commit cae25ab3569d5c0c612d98354d263210dec25b4c matches V11_FAST_M5_M15_TRI
 
 ## Review gate
 Derived candles are research-only until a real broker comparison establishes parity. Direct broker M5/M15 signals remain subject to unchanged preflight gates. No initial request is started without 25 seconds of remaining cycle budget. CI runs in a read-only credential-free workflow on this development branch.
+
+Exact UTC from/to recovery follows the documented TickerAll range API; it anchors retries to the cycle's closed-bar snapshot and remains research-only. Twelve Data supports both TWELVE_DATA_API_KEY and the existing legacy TWELVEDATA_API_KEY name; authentication uses a header, not a query string. Keys must be configured separately in the isolated research runtime, not copied from another project by the code.

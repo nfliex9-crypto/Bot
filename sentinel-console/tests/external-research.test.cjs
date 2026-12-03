@@ -9,3 +9,10 @@ test("two feeds remain research-only; only GET and practice host",async()=>{cons
 
 test("missing credentials cannot write to research tables",async()=>{let calls=0;const r=await refreshExternalResearch(async()=>{calls++},"XAUUSD","M5",rows,{env:{},now});assert.equal(calls,0);assert.equal(r.execution_enabled,false)});
 test("fresh data is isolated by provider in the public research table",async()=>{const calls=[];const sql=async(q,...v)=>{calls.push({q:q.join("?"),v})};const fetcher=async()=>({ok:true,json:async()=>({instrument:"XAU_USD",granularity:"M5",candles:rows.map(x=>({time:new Date(x.time).toISOString(),complete:true,mid:{o:x.open,h:x.high,l:x.low,c:x.close}}))})});const r=await refreshExternalResearch(sql,"XAUUSD","M5",rows,{env:{OANDA_PRACTICE_TOKEN:"fixture"},fetcher,now});assert.equal(calls.length,1);assert.ok(calls[0].q.includes("sentinel_autonomy_public_candles"));assert.equal(calls[0].v[0],"OANDA_PRACTICE");assert.equal(r.feeds[0].stored,true);assert.equal(r.execution_enabled,false)});
+
+test("legacy Twelve Data key is supported but never included in URL",async()=>{
+ let seen;
+ const fetcher=async(url,opt)=>{seen={url,opt};return {ok:true,json:async()=>({meta:{symbol:"XAU/USD",interval:"5min"},values:rows.map(x=>({datetime:new Date(x.time).toISOString().slice(0,19).replace("T"," "),open:x.open,high:x.high,low:x.low,close:x.close}))})}};
+ const r=await readExternal("XAUUSD","M5",{env:{TWELVEDATA_API_KEY:"fixture_secret"},fetcher,now});
+ assert.equal(r.feeds[0].status,"READY_RESEARCH_ONLY");assert.ok(!seen.url.includes("fixture_secret"));assert.equal(seen.opt.headers.Authorization,"apikey fixture_secret");
+});

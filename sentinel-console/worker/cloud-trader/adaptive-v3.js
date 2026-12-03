@@ -65,7 +65,19 @@ async function loadHistory(read,account,symbol,tf,now,{allowRetry=true,deadline=
   // Never synthesize missing bars or relax coverage/freshness checks.
   const next=result.reason==="INSUFFICIENT_CLOSED_BARS"?cfg.expand:
     ["HISTORY_NOT_COMPLETE","STALE_CLOSED_BARS","HISTORY_REQUEST_FAILED"].includes(result.reason)?cfg.compact:null;
-  if(next!==null)result=await one(next);
+  if(next!==null){
+   // Anchor recovery to the decision snapshot and ask for an exact range.
+   // Legacy/mocked providers still use their bounded look-back API.
+   if(typeof read.candlesRange==="function"&&result.reason!=="INSUFFICIENT_CLOSED_BARS"){
+    const to=Math.floor(now/cfg.period)*cfg.period-1,from=to+1-next*3600000;
+    let x;
+    try{x=inspectBatch(await read.candlesRange(account,symbol,tf,from,to),tf,now)}
+    catch(_){x={ok:false,reason:"HISTORY_REQUEST_FAILED",meta:{},bars:[]}}
+    attempts.push({hours:next,request_mode:"EXACT_UTC_RANGE",reason:x.reason,...x.meta});
+    // Fresh range recovery is kept in research until its live parity is checked.
+    result=x.ok?{...x,provenance:"BROKER_RANGE_RECOVERY"}:x;
+   }else result=await one(next);
+  }
  }
  // Derived bars remain from the SAME broker and require complete, fresh source coverage.
  if(!result.ok&&allowRetry&&["M5","M15"].includes(tf)&&clock()+25000<=deadline){
