@@ -4,7 +4,7 @@ const crypto=require("node:crypto");
 const sourceSignals=require("./source-signals.js");
 const orderflow=require("../orderflow/delta-engine.js");
 const deltaCurriculum=require("../../brain/orderflows-delta-curriculum.js");
-const FAMILIES=new Set(["trend_pullback","donchian_breakout",...Object.keys(sourceSignals.RULES)]);
+const FAMILIES=new Set(["trend_pullback","donchian_breakout",...Object.keys(sourceSignals.RULES),...Object.keys(sourceSignals.RULES).map(f=>f+"_m5")]);
 function finite(v){return typeof v==="number"&&Number.isFinite(v)?v:null}
 function asUTC(v){if(typeof v==="number")return v<1e11?v*1000:v;const t=Date.parse(String(v||""));return Number.isFinite(t)?t:NaN}
 function parseCandles(raw,tf,now=Date.now()){
@@ -59,7 +59,8 @@ function floorVolume(raw,spec,maxLots=.5){
  return Number((min+count*step).toFixed(8));
 }
 function preflight({signal,quote,spec,equity,accountCurrency=null,riskPct=.25,maxSpreadBps=25,maxLots=.5,now=Date.now()}){
- if(!signal||!FAMILIES.has(signal.family)||![-1,1].includes(signal.side)||!Number.isSafeInteger(signal.bar_time)||now-signal.bar_time-900000<0||now-signal.bar_time-900000>900000)return {ok:false,reason:"SIGNAL_NOT_FRESH_OR_ALLOWED"};
+ const fast=typeof signal?.family==="string"&&signal.family.endsWith("_m5"),period=fast?300000:900000;
+ if(!signal||!FAMILIES.has(signal.family)||(fast?signal.timeframe!=="M5":signal.timeframe!==undefined&&signal.timeframe!=="M15")||![-1,1].includes(signal.side)||!Number.isSafeInteger(signal.bar_time)||signal.bar_time%period!==0||now-signal.bar_time-period<0||now-signal.bar_time-period>period)return {ok:false,reason:"SIGNAL_NOT_FRESH_OR_ALLOWED"};
  const bid=finite(quote?.bid),ask=finite(quote?.ask),point=finite(spec?.point),tickSize=finite(spec?.tickSize),value=finite(spec?.tickValueAccount),digits=spec?.digits;
  if(bid===null||ask===null||bid<=0||ask<=bid)return {ok:false,reason:"QUOTE_UNAVAILABLE"};
  if(!Number.isInteger(digits)||digits<0||digits>10||point===null||point<=0||tickSize===null||tickSize<=0||value===null||value<=0||spec?.specSource!=="broker"||!['wire','override'].includes(spec.tickValueCurrency?.source)||spec.tickValueCurrency?.code===undefined)return {ok:false,reason:"NATIVE_ACCOUNT_TICK_VALUE_UNVERIFIED"};

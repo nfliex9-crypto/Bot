@@ -41,4 +41,5 @@ function scoreOpportunity(x,now){
 }
 
 function smartOrder(rows){return rows.slice().sort((a,b)=>(b.score??-1)-(a.score??-1)||SMART.indexOf(a.symbol)-SMART.indexOf(b.symbol))}
-module.exports={SMART,smartUniverse,smartRotation,scoreOpportunity,smartOrder};
+function fastRotation(symbols,now){if(!Array.isArray(symbols)||!symbols.length||!Number.isSafeInteger(now)||now<0)return [];const offset=Math.floor(now/120000)*4%symbols.length;return Array.from({length:Math.min(4,symbols.length)},(_,i)=>symbols[(offset+i)%symbols.length]);}
+module.exports={SMART,smartUniverse,smartRotation,fastRotation,scoreOpportunity,smartOrder};

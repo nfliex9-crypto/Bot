@@ -13,9 +13,10 @@ function flatAudit(s,now){
 
 function rankTrial({symbol,signal,m15,h1,tick,spec,performance,currency,now}){
  const no=reason=>({ok:false,reason,score:null}),n=x=>typeof x==="number"&&Number.isFinite(x),clip=(x,a,b)=>Math.max(a,Math.min(b,x));
- if(!signal||signal.symbol!==symbol||!["pdf_sweep_bos","pdf_fvg_retest"].includes(signal.family)||![-1,1].includes(signal.side)||!n(signal.atr)||signal.atr<=0||!n(signal.stop_atr)||signal.stop_atr<=0)return no("SOURCE_SIGNAL_REQUIRED");
- if(!Array.isArray(m15)||m15.length<110||!Array.isArray(h1)||h1.length<90||signal.bar_time!==m15.at(-1)?.time||m15.at(-1).time+900000>now||now-m15.at(-1).time-900000>900000||h1.at(-1).time+3600000>now||now-h1.at(-1).time-3600000>7200000)return no("HISTORY_NOT_FRESH");
- if(!m15.slice(-28).every((x,i,a)=>Number.isSafeInteger(x.time)&&[x.open,x.high,x.low,x.close].every(p=>n(p)&&p>0)&&x.high>=Math.max(x.open,x.close)&&x.low<=Math.min(x.open,x.close)&&(!i||x.time-a[i-1].time===900000)))return no("RECENT_BAR_GAP");
+ const fast=typeof signal?.family==="string"&&signal.family.endsWith("_m5"),period=fast?300000:900000;
+ if(!signal||signal.symbol!==symbol||!["pdf_sweep_bos","pdf_fvg_retest","pdf_sweep_bos_m5","pdf_fvg_retest_m5"].includes(signal.family)||(fast?signal.timeframe!=="M5":signal.timeframe!==undefined&&signal.timeframe!=="M15")||![-1,1].includes(signal.side)||!n(signal.atr)||signal.atr<=0||!n(signal.stop_atr)||signal.stop_atr<=0)return no("SOURCE_SIGNAL_REQUIRED");
+ if(!Array.isArray(m15)||m15.length<110||!Array.isArray(h1)||h1.length<90||signal.bar_time!==m15.at(-1)?.time||m15.at(-1).time+period>now||now-m15.at(-1).time-period>period||h1.at(-1).time+3600000>now||now-h1.at(-1).time-3600000>7200000)return no("HISTORY_NOT_FRESH");
+ if(!m15.slice(-28).every((x,i,a)=>Number.isSafeInteger(x.time)&&x.time%period===0&&[x.open,x.high,x.low,x.close].every(p=>n(p)&&p>0)&&x.high>=Math.max(x.open,x.close)&&x.low<=Math.min(x.open,x.close)&&(!i||x.time-a[i-1].time===period)))return no("RECENT_BAR_GAP");
  if(!tick||tick.symbol!==symbol||tick.broker_clock_verified!==true||!Number.isSafeInteger(tick.source_at)||now-tick.source_at<0||now-tick.source_at>15000||!n(tick.bid)||!n(tick.ask)||tick.ask<=tick.bid||tick.bid<=0)return no("BROKER_CLOCK_REQUIRED");
  if(!spec||spec.specSource!=="broker"||(spec.name!==undefined&&spec.name!==symbol)||spec.tickValueCurrency?.source!=="wire"||spec.tickValueCurrency?.code!==currency||!n(spec.tickValueAccount)||spec.tickValueAccount<=0||!n(spec.tickSize)||spec.tickSize<=0||!n(spec.point)||spec.point<=0||!n(spec.volumeMin)||spec.volumeMin<=0||!n(spec.volumeStep)||spec.volumeStep<=0||!n(spec.volumeMax)||spec.volumeMax<spec.volumeMin||!Number.isInteger(spec.stopLevel)||spec.stopLevel<0||!Number.isInteger(spec.freezeLevel)||spec.freezeLevel<0)return no("CONTRACT_NOT_VERIFIED");
  const last=m15.at(-1),spread=tick.ask-tick.bid,mid=(tick.ask+tick.bid)/2,friction=spread/(signal.atr*signal.stop_atr);
@@ -27,6 +28,7 @@ function rankTrial({symbol,signal,m15,h1,tick,spec,performance,currency,now}){
  const efficiency=path>0?clip(signal.side*(hs.at(-1).close-hs[0].close)/path,0,1):0;
  const count=performance?.count,gain=performance?.gain,loss=performance?.loss;
  const support=Number.isSafeInteger(count)&&count>=30&&n(gain)&&gain>=0&&n(loss)&&loss>0;
+ if(support&&Number.isSafeInteger(performance?.days)&&performance.days>=5&&gain/loss<.8)return no("BROKER_FORWARD_LOSS_PAUSE");
  const components={signal:30*(body+loc)/2,momentum:25*efficiency,friction:20*clip(1-friction/.2,0,1),history:support?15*clip((gain/loss-1)/.5,0,1):null,flat_exposure:10};
  const score=Math.round(Object.values(components).reduce((a,b)=>a+(b??0),0)*100)/100;
  return {ok:true,score,components,history_supported:support,historical_trades:Number.isSafeInteger(count)?count:null,spread_to_stop:friction};

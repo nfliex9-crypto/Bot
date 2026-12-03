@@ -9,7 +9,9 @@ const {provider}=require("./provider.js");
 const c=require("./core.js");
 const weekly=require("./weekly-selector.js");
 const adaptive=require("./adaptive-v3.js");
-const {SMART,smartUniverse,smartRotation}=require("../../lib/v11-smart-market.cjs");
+const {SMART,smartUniverse,fastRotation}=require("../../lib/v11-smart-market.cjs");
+const source=require("./source-signals.js");
+const {collectResearch}=require("./v11-forward-research.js");
 const {streamProbeV2}=require("./broker-ticks.js");
 const {validProofTick,flatAudit,rankTrial,finalRiskCheck}=require("./smart-entry.js");
 function decrypt(cipher,key){
@@ -127,7 +129,7 @@ async function recordCycle(sql,record){
 }
 async function runCloudCycle(sql,{now=Date.now(),env=process.env,fetcher=fetch,providerFactory=provider}={}){
  const cycle_id=crypto.randomUUID(),owner=crypto.randomUUID();
- const historyDeadline=Date.now()+150000;
+ const historyDeadline=Date.now()+110000;
  const report={cycle_id,account_id:null,account_last4:null,mode:"SHADOW_ONLY",status:"COLLECTING",reason:"",observations:[],orders_sent:0};
  const tables=await sql`SELECT to_regclass('public.sentinel_cloud_trader_cycles') AS cycles,
   to_regclass('public.sentinel_cloud_trader_intents') AS intents,
@@ -177,7 +179,7 @@ async function runCloudCycle(sql,{now=Date.now(),env=process.env,fetcher=fetch,p
    start_equity=sentinel_cloud_trader_daily.start_equity RETURNING start_equity`;
   const start=Number(baseline[0]?.start_equity);
   if(!(start>0)||equity<start*.99){report.status="BLOCKED";report.reason="DAILY_LOSS_LIMIT";return report}
-  const catalog=await read.symbols(a.id),universe=smartUniverse(catalog),symbols=smartRotation(universe,now);
+  const catalog=await read.symbols(a.id),universe=smartUniverse(catalog),symbols=fastRotation(universe,now);
   if(!symbols.length){report.status="BLOCKED";report.reason="BROKER_SYMBOLS_NOT_FOUND";return report}
   // Broker account identity and the database's time-limited DEMO-only
   // authorization must BOTH match. This is an unverified trial, not alpha.
@@ -200,7 +202,7 @@ async function runCloudCycle(sql,{now=Date.now(),env=process.env,fetcher=fetch,p
   }
   const riskPct=databaseApproved?Number(permission.risk_pct):.25;
   const write=enabled?providerFactory(token,{fetcher,allowWrites:true}):null;
-  const ranked=[];
+  const ranked=[],researchQueue=[];
   let freshAudit=null;
   if(enabled){
    const audits=await sql`SELECT observed_at,observations->0->'broker_reconciliation' AS audit FROM sentinel_v3_shadow_cycles WHERE execution_enabled=false AND observations->0->>'account_scope'=${a.id} ORDER BY observed_at DESC LIMIT 1`;
@@ -221,7 +223,7 @@ async function runCloudCycle(sql,{now=Date.now(),env=process.env,fetcher=fetch,p
   // Sample only closed broker bars. Never substitute stored partial research bars
   // for an unavailable broker feed when deciding a live DEMO entry.
   for(const symbol of symbols){
-   const row={symbol,status:"NO_SIGNAL_OR_UNAVAILABLE",trades_submitted:0,entry_scope:"SMART_12_EX_BTC_EURUSD",executor_release:"V11_SMART_ENTRY_TRIAL",universe_size:universe.length,batch_size:symbols.length};
+   const row={symbol,status:"NO_SIGNAL_OR_UNAVAILABLE",trades_submitted:0,entry_scope:"SMART_12_EX_BTC_EURUSD",executor_release:"V11_FAST_M5_M15_TRIAL",universe_size:universe.length,batch_size:symbols.length};
    report.observations.push(row);
    try{
     // Keep diagnostic quotes independent from candle coverage. Bound recovery
@@ -229,7 +231,8 @@ async function runCloudCycle(sql,{now=Date.now(),env=process.env,fetcher=fetch,p
     if(Date.now()+25000>historyDeadline){row.status="HISTORY_BUDGET_EXHAUSTED";continue}
     const pendingHistory=Promise.all([
       adaptive.loadHistory(read,a.id,symbol,"M15",now,{deadline:historyDeadline}),
-      adaptive.loadHistory(read,a.id,symbol,"H1",now,{deadline:historyDeadline})
+      adaptive.loadHistory(read,a.id,symbol,"H1",now,{deadline:historyDeadline}),
+      adaptive.loadHistory(read,a.id,symbol,"M5",now,{deadline:historyDeadline,allowRetry:false})
     ]);
     let quote=null,specResult=null;
     try{
@@ -255,11 +258,15 @@ async function runCloudCycle(sql,{now=Date.now(),env=process.env,fetcher=fetch,p
         }catch(e){row.spread_record_error=clean(e.message)}
       }
     }catch(e){row.contract_status="BROKER_CONTRACT_READ_FAILED";row.contract_error=clean(e.message)}
-    const [entryHistory,contextHistory]=await pendingHistory;
+    const [entryHistory,contextHistory,fastHistory]=await pendingHistory;
+    researchQueue.push({symbol,row,histories:{M5:fastHistory,M15:entryHistory,H1:contextHistory}});
     row.history_diagnostics={M15:{ok:entryHistory.ok,reason:entryHistory.reason,attempts:entryHistory.attempts},H1:{ok:contextHistory.ok,reason:contextHistory.reason,attempts:contextHistory.attempts}};
-    if(!entryHistory.ok||!contextHistory.ok){row.status="HISTORY_NOT_COMPLETE";row.history_failure=[entryHistory.reason,contextHistory.reason];continue}
-    const m15=entryHistory.bars,h1=contextHistory.bars;
-    if(m15.slice(-28).some((b,i,arr)=>i>0&&b.time-arr[i-1].time!==900000)){row.status="RECENT_BAR_GAP";continue}
+    row.history_diagnostics.M5={ok:fastHistory.ok,reason:fastHistory.reason,attempts:fastHistory.attempts};
+    if(!contextHistory.ok||(!entryHistory.ok&&!fastHistory.ok)){row.status="HISTORY_NOT_COMPLETE";row.history_failure=[entryHistory.reason,contextHistory.reason,fastHistory.reason];continue}
+    const m15=entryHistory.bars,h1=contextHistory.bars,m5=fastHistory.bars;
+    const contiguous=(b,p)=>b.length>=110&&b.slice(-28).every((x,i,a)=>x.time%p===0&&(!i||x.time-a[i-1].time===p));
+    const slowReady=entryHistory.ok&&contiguous(m15,900000),fastReady=fastHistory.ok&&contiguous(m5,300000);
+    if(!slowReady&&!fastReady){row.status="RECENT_BAR_GAP";continue}
     // This isolated branch evaluates ONLY owner-PDF-derived setup families.
     // Brokerage writes still require independent DEMO account authorizations.
     // Run idempotent last-completed-week review from verified broker fills.
@@ -275,13 +282,17 @@ async function runCloudCycle(sql,{now=Date.now(),env=process.env,fetcher=fetch,p
     }
     // Alternative families remain diagnostics only; never used for order selection.
     row.adaptive_shadow=adaptive.evaluateShadow(c,symbol,entryHistory,contextHistory,now,weeklyScore.policies);
-    const signal=c.decide(symbol,m15,h1,now,"source_only",weeklyScore.policies);
+    const slowSignal=slowReady?c.decide(symbol,m15,h1,now,"source_only",weeklyScore.policies):null;
+    const fastSignal=fastReady?source.researchSignal(symbol,m5,h1,now,weeklyScore.policies,"M5"):null;
+    row.timeframe_signals={M15:slowSignal?.family??null,M5:fastSignal?.family??null};
+    const signal=slowSignal||fastSignal;
+    row.timeframe=signal?.timeframe??"M15";
     if(!signal){row.status="NO_VALID_CLOSED_BAR_SIGNAL";continue}
     row.signal_hash=c.keyFor(a.id,signal).slice(0,20);
     // Actual Sentinel brain research registry is consulted, but an
     // OHLC hypothesis or paper candidate is NEVER self-approved as alpha.
     const candidates=await sql`SELECT candidate_id,status FROM sentinel_autonomy_candidates
-      WHERE account_id=${a.id} AND symbol=${symbol} AND timeframe='M15' AND family=${signal.family}
+      WHERE account_id=${a.id} AND symbol=${symbol} AND timeframe=${row.timeframe} AND family=${signal.family}
       ORDER BY last_evaluated_at DESC LIMIT 3`;
     row.brain_status=candidates.length?"RESEARCH_CANDIDATE_UNVERIFIED":"NO_VERIFIED_BRAIN_EVIDENCE";
     row.side=signal.side===1?"LONG":"SHORT";row.strategy=signal.family;
@@ -297,11 +308,11 @@ async function runCloudCycle(sql,{now=Date.now(),env=process.env,fetcher=fetch,p
     const policy=await sql`SELECT public.sentinel_demo_entry_allowed(${a.id},${symbol}) AS allowed`;
     if(policy[0]?.allowed!==true){row.status="DB_ENTRY_POLICY_BLOCKED";continue}
     row.status="SOURCE_SIGNAL_CANDIDATE";
-    ranked.push({symbol,row,signal,m15,h1,spec:specResult.spec});
+    ranked.push({symbol,row,signal,m15:row.timeframe==="M5"?m5:m15,h1,spec:specResult.spec});
    }catch(e){row.status="DATA_OR_PREFLIGHT_ERROR";row.error_code=clean(e.message)}
   }
   if(enabled&&ranked.length&&Date.now()+22000<historyDeadline){
-   const perf=await sql`SELECT symbol,family,count(*)::int AS count,coalesce(sum(greatest(profit+swap+commission,0)),0)::float8 AS gain,coalesce(sum(greatest(-(profit+swap+commission),0)),0)::float8 AS loss FROM sentinel_cloud_trader_fills WHERE account_id=${a.id} AND currency=${account.account?.currency} AND close_time>now()-interval '90 days' GROUP BY symbol,family`;
+   const perf=await sql`SELECT symbol,family,count(*)::int AS count,count(DISTINCT (close_time AT TIME ZONE 'UTC')::date)::int AS days,coalesce(sum(greatest(profit+swap+commission,0)),0)::float8 AS gain,coalesce(sum(greatest(-(profit+swap+commission),0)),0)::float8 AS loss FROM sentinel_cloud_trader_fills WHERE account_id=${a.id} AND currency=${account.account?.currency} AND close_time>now()-interval '90 days' GROUP BY symbol,family`;
    const proof=await streamProbeV2(token,a.id,ranked.map(x=>x.symbol),{budgetMs:8000});
    const at=Date.now(),eligible=[];
    for(const x of ranked){
@@ -372,6 +383,11 @@ async function runCloudCycle(sql,{now=Date.now(),env=process.env,fetcher=fetch,p
     }
    }
   }else if(ranked.length){for(const x of ranked)x.row.status="FINAL_RANK_BUDGET_EXHAUSTED"}
+  // Research is subordinate to actual entry; no speculative signal may reserve an order.
+  for(const x of researchQueue){
+   if(Date.now()+15000>=historyDeadline){x.row.forward_research={status:"BUDGET_DEFERRED"};continue}
+   try{x.row.forward_research=await collectResearch(sql,a.id,x.symbol,x.histories,Date.now())}catch(e){x.row.forward_research={status:"RESEARCH_UNAVAILABLE",reason:clean(e?.message)}}
+  }
   // A successful account login does not mean market-data requests succeeded.
   // Surface a degraded condition when all eligible broker candle requests fail.
   if(report.observations.length>0&&report.observations.every(x=>x.status==="DATA_OR_PREFLIGHT_ERROR")){
@@ -384,7 +400,7 @@ async function runCloudCycle(sql,{now=Date.now(),env=process.env,fetcher=fetch,p
     report.reason="CLOSED_BAR_HISTORY_NOT_READY";
     return report;
   }
-  report.status="COMPLETED";report.reason=enabled?"V11_SMART_ENTRY_DEMO_TRIAL":"BROKER_SHADOW_RESEARCH_ONLY";
+  report.status="COMPLETED";report.reason=enabled?"V11_FAST_M5_M15_DEMO_TRIAL":"BROKER_SHADOW_RESEARCH_ONLY";
   return report;
  }catch(e){report.status="ERROR";report.reason=clean(e.message);return report}
  finally{

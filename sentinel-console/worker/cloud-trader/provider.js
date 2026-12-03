@@ -24,7 +24,7 @@ function provider(token,{fetcher=fetch,allowWrites=false,timeoutMs=12000}={}){
   symbols:id=>{if(!ACCOUNT.test(id))throw Error("INVALID_ACCOUNT_ID");return call("GET","/v1/accounts/"+id+"/symbols")},
   quote:(id,s)=>{if(!ACCOUNT.test(id)||!SYMBOL.test(s))throw Error("INVALID_ID_OR_SYMBOL");return call("GET",`/v1/accounts/${id}/symbols/${s}/quote`)},
   spec:(id,s)=>{if(!ACCOUNT.test(id)||!SYMBOL.test(s))throw Error("INVALID_ID_OR_SYMBOL");return call("GET",`/v1/accounts/${id}/symbols/${s}/spec`)},
-  candles:(id,s,tf,hours)=>{if(!ACCOUNT.test(id)||!SYMBOL.test(s)||!["M15","H1"].includes(tf)||!Number.isInteger(hours)||hours<24||hours>400)throw Error("INVALID_CANDLE_REQUEST");return call("GET",`/v1/accounts/${id}/candles?symbol=${encodeURIComponent(s)}&timeframe=${tf}&hours=${hours}`)},
+  candles:(id,s,tf,hours)=>{if(!ACCOUNT.test(id)||!SYMBOL.test(s)||!["M5","M15","H1"].includes(tf)||!Number.isInteger(hours)||hours<(tf==="M5"?12:24)||hours>400)throw Error("INVALID_CANDLE_REQUEST");return call("GET",`/v1/accounts/${id}/candles?symbol=${encodeURIComponent(s)}&timeframe=${tf}&hours=${hours}`)},
   orders:id=>{if(!ACCOUNT.test(id))throw Error("INVALID_ACCOUNT_ID");return call("GET",`/v1/accounts/${id}/orders`)},
   history:id=>{if(!ACCOUNT.test(id))throw Error("INVALID_ACCOUNT_ID");return call("GET",`/v1/accounts/${id}/history`)},
   submit:(id,request,key)=>{if(!ACCOUNT.test(id))throw Error("INVALID_ACCOUNT_ID");return call("POST",`/v1/accounts/${id}/orders`,request,key)}

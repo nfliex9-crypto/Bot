@@ -25,12 +25,15 @@ function atr14(bars){
  }
  return t/14;
 }
-function researchSignal(symbol,m15,h1,now=Date.now(),priorities={}){
+function researchSignal(symbol,m15,h1,now=Date.now(),priorities={},timeframe="M15"){
+ const period={M5:300000,M15:900000}[timeframe];
+ if(!period||!Number.isSafeInteger(now))return null;
  if(!Array.isArray(m15)||!Array.isArray(h1)||m15.length<110||h1.length<90)return null;
  const i=m15.length-1,last=m15[i],prev=m15[i-1];
  if(!Number.isSafeInteger(last?.time)||!Number.isSafeInteger(h1.at(-1)?.time)||
-    last.time+900000>now||now-(last.time+900000)>16*60000||
+    last.time+period>now||now-(last.time+period)>period||
     h1.at(-1).time+3600000>now||now-(h1.at(-1).time+3600000)>4*3600000)return null;
+ if(m15.slice(-28).some((b,i,a)=>!Number.isSafeInteger(b.time)||b.time%period!==0||(i>0&&b.time-a[i-1].time!==period)))return null;
  const av=atr14(m15),trend=ema(h1.map(x=>x.close),20),slow=ema(h1.map(x=>x.close),50);
  if(!(av>0)||trend===null||slow===null||trend===slow)return null;
  const bias=trend>slow?1:-1;
@@ -38,7 +41,7 @@ function researchSignal(symbol,m15,h1,now=Date.now(),priorities={}){
  const candidates=[];
  function result(family,side,sourceBar){
   const r=RULES[family];
-  return {symbol,family,side,bar_time:last.time,reference_close:last.close,atr:av,
+  return {symbol,family,side,timeframe,bar_time:last.time,reference_close:last.close,atr:av,
    stop_atr:r.stop_atr,reward_r:r.reward_r,source_kind:"OWNER_PDF_PRICE_PATTERN",
    source_pdf:r.pdf,source_pages:r.pages,source_bar_time:sourceBar,
    evidence:"CLOSED_OHLC_ONLY_NOT_VERIFIED_ORDER_FLOW",edge_verified:false};
@@ -77,6 +80,6 @@ function researchSignal(symbol,m15,h1,now=Date.now(),priorities={}){
  allowed.sort((a,b)=>((priorities[b.family]??1)-(priorities[a.family]??1))||
    ((a.family==="pdf_sweep_bos"?-1:1)-(b.family==="pdf_sweep_bos"?-1:1)));
  const best=allowed[0];
- return {...best,weekly_priority:priorities[best.family]??1};
+ return {...best,family:timeframe==="M5"?best.family+"_m5":best.family,source_kind:timeframe==="M5"?"OWNER_PDF_M5_EXPERIMENT":best.source_kind,weekly_priority:priorities[best.family]??1};
 }
 module.exports={RULES,researchSignal,atr14,ema};

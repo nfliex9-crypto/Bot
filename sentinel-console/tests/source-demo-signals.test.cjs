@@ -70,3 +70,16 @@ test("Unrecognized source execution modes are never silently enabled",()=>{
  assert.throws(()=>c.decide("XAUUSD",m,h,now,"auto_live"),/INVALID_STRATEGY_MODE/);
  assert.equal(c.demoExecutionAllowed({}, {id:"demo",broker:"mt5",isDemo:true,hot:true}),false);
 });
+
+test("M5 source experiment uses independent M5 close time and a distinct execution family",()=>{
+ const {m,h}=bullishSweep(),fast=m.map((b,i)=>({...b,time:now-(m.length-i)*300000}));
+ const s=pdf.researchSignal("XAUUSD",fast,h,now,{},"M5");
+ assert.ok(s);assert.equal(s.family,"pdf_sweep_bos_m5");assert.equal(s.timeframe,"M5");
+ assert.notEqual(c.keyFor("acc_demo",s),c.keyFor("acc_demo",c.decide("XAUUSD",m,h,now,"source_only")));
+ const args={signal:s,quote:{bid:s.reference_close-.05,ask:s.reference_close+.05},spec:{specSource:"broker",point:.01,tickSize:.01,tickValueAccount:1,tickValueCurrency:{source:"wire",code:"EUR"},digits:2,volumeMin:.01,volumeStep:.01,volumeMax:100,stopLevel:0},accountCurrency:"EUR",equity:5000,now};
+ assert.equal(c.preflight(args).ok,true);assert.equal(c.preflight({...args,now:now+300001}).ok,false);
+ assert.equal(c.preflight({...args,signal:{...s,timeframe:"M15"}}).ok,false);
+ assert.equal(pdf.researchSignal("XAUUSD",fast,h,now,{pdf_sweep_bos:0,pdf_fvg_retest:0},"M5"),null);
+ assert.equal(pdf.researchSignal("XAUUSD",fast.filter((_,i)=>i!==fast.length-3),h,now,{},"M5"),null);
+ assert.equal(pdf.researchSignal("XAUUSD",fast,h,now,{},"M1"),null);
+});
