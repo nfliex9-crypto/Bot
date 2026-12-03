@@ -19,4 +19,4 @@ jobs:
         run: |
           npm ci --ignore-scripts --no-audit --no-fund
           node --check worker/realtime/stream-worker.cjs
-          node --test tests/stream-brain.test.cjs tests/data-resilience.test.cjs tests/external-research.test.cjs
+          node --test tests/minute-learning.test.mjs tests/stream-brain.test.cjs tests/data-resilience.test.cjs tests/external-research.test.cjs

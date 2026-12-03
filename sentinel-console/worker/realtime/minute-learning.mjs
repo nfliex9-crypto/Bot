@@ -1,0 +1,109 @@
+import crypto from "node:crypto";
+const MIN=60000, NAME="sentinel-learning-minute", clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const priority=["XAUUSD","NAS100"], rotating=["XAGUSD","US500","US30","GER40","GBPUSD","USDJPY","AUDUSD","USDCAD","USDCHF","EURGBP","BTCUSD","EURUSD"];
+const iso=t=>new Date(t).toISOString();
+const finite=x=>typeof x==="number"&&Number.isFinite(x);
+export function selectMarkets(names,slot){
+ const exact=s=>Array.isArray(names)&&names.filter(n=>n===s).length===1;
+ const others=rotating.filter(exact), offset=others.length?(Math.floor(slot/MIN)*2)%others.length:0;
+ return [...priority.filter(exact),...Array.from({length:Math.min(2,others.length)},(_,i)=>others[(offset+i)%others.length])];
+}
+export function normalize(raw,slot){
+ if(!raw||raw.coverage!=="complete"||raw.truncated===true||(raw.timeBasis&&!/^utc$/i.test(raw.timeBasis))||!Array.isArray(raw.candles)||raw.candles.length>40)return [];
+ const out=[];let last=-Infinity;
+ for(const x of raw.candles){
+  const time=typeof x.timestamp==="number"?(x.timestamp<1e11?x.timestamp*1000:x.timestamp):Date.parse(x.timestamp??x.time);
+  if(!Number.isSafeInteger(time)||time%MIN||time<=last||time>slot)return [];
+  last=time;
+  const [o,h,l,c]=[x.open,x.high,x.low,x.close].map(v=>typeof v==="number"||typeof v==="string"&&v.trim()?Number(v):NaN);
+  if(![o,h,l,c].every(finite)||l<=0||h<Math.max(o,c)||l>Math.min(o,c))return [];
+  if(time+MIN<=slot)out.push({time,o,h,l,c,tickVolume:finite(x.tickVolume)&&x.tickVolume>=0?x.tickVolume:null});
+ }
+ if(out.length<3||slot-out.at(-1).time-MIN>MIN)return [];
+ return out;
+}
+function initial(){return {weights:[0,0,0,0],n:0,correct:0,brier:0,last:0,pending:null};}
+function restore(v){
+ if(!v||!Array.isArray(v.weights)||v.weights.length!==4||!v.weights.every(x=>finite(x)&&Math.abs(x)<=8)||!Number.isSafeInteger(v.n)||v.n<0||!Number.isSafeInteger(v.correct)||v.correct<0||v.correct>v.n||!finite(v.brier)||v.brier<0||v.brier>v.n||!Number.isSafeInteger(v.last)||v.last<0)return initial();
+ const p=v.pending;
+ const pending=p&&p.time===v.last&&finite(p.close)&&p.close>0&&finite(p.prob)&&p.prob>=0&&p.prob<=1&&Array.isArray(p.f)&&p.f.length===4&&p.f.every(finite)?p:null;
+ return {...v,weights:[...v.weights],pending};
+}
+export function learn(rawState,bars){
+ const model=restore(rawState),observations=[];
+ for(let i=2;i<bars.length;i++){
+  const b=bars[i],a=bars[i-1],prev=bars[i-2];
+  if(b.time<=model.last)continue;
+  if(b.time-a.time!==MIN||a.time-prev.time!==MIN){model.pending=null;continue;}
+  const scale=Math.max((b.h-b.l+a.h-a.l+prev.h-prev.l)/3,b.c*1e-7);
+  const f=[1,clamp((b.c-b.o)/scale,-3,3),clamp((b.c-prev.c)/scale,-3,3),clamp((2*b.c-b.h-b.l)/scale,-3,3)];
+  let evaluated=false;
+  const p=model.pending;
+  if(p&&b.time===p.time+MIN&&b.c!==p.close){
+   const y=Number(b.c>p.close),err=y-p.prob,rate=.05/Math.sqrt(1+model.n/250);
+   model.n++;model.correct+=Number((p.prob>=.5)===Boolean(y));model.brier+=err*err;
+   model.weights=model.weights.map((w,j)=>clamp(w+rate*(err*p.f[j]-.001*w),-8,8));evaluated=true;
+  }
+  const prob=1/(1+Math.exp(-clamp(f.reduce((s,x,j)=>s+x*model.weights[j],0),-12,12)));
+  model.last=b.time;model.pending={time:b.time,close:b.c,f,prob};
+  observations.push({minute:iso(b.time),open:b.o,high:b.h,low:b.l,close:b.c,tick_volume:b.tickVolume,prediction_up:prob,evaluated,samples:model.n,brier:model.n?model.brier/model.n:null,accuracy:model.n?model.correct/model.n:null,source:"TICKERALL_FUSION_DEMO_M1",execution_enabled:false});
+ }
+ return {model,observations};
+}
+async function sql(q,params=[]){
+ const conn=process.env.STREAM_DATABASE_URL,u=new URL(conn);
+ if(!u.hostname.endsWith(".neon.tech")||decodeURIComponent(u.username)!=="sentinel_stream_worker")throw Error("ISOLATED_ROLE_REQUIRED");
+ const r=await fetch("https://"+u.hostname+"/sql",{method:"POST",headers:{"Content-Type":"application/json","Neon-Connection-String":conn,"Neon-Raw-Text-Output":"false","Neon-Array-Mode":"false"},body:JSON.stringify({query:q,params}),redirect:"error",signal:AbortSignal.timeout(6000)});
+ if(!r.ok)throw Error("DB_UNAVAILABLE");const data=await r.json();if(!Array.isArray(data.rows))throw Error("DB_INVALID");return data.rows;
+}
+function decrypt(cipher){const key=process.env.MT5_CLOUD_ENCRYPTION_KEY;if(!/^[a-f0-9]{64}$/i.test(key||""))throw Error("KEY_UNAVAILABLE");const [iv,tag,body]=String(cipher).split(".").map(x=>Buffer.from(x,"base64"));const d=crypto.createDecipheriv("aes-256-gcm",Buffer.from(key,"hex"),iv);d.setAuthTag(tag);return Buffer.concat([d.update(body),d.final()]).toString("utf8");}
+async function broker(token,path,params){
+ if(!/^\/v1\/accounts(?:\/[A-Za-z0-9_-]{3,128}(?:\/symbols|\/candles)?)?$/.test(path))throw Error("READ_PATH_BLOCKED");
+ const u=new URL("https://api.tickerall.com"+path);if(params)u.search=new URLSearchParams(params);
+ const r=await fetch(u,{method:"GET",headers:{Authorization:"Bearer "+token,Accept:"application/json"},redirect:"error",cache:"no-store",signal:AbortSignal.timeout(8000)});
+ if(r.status===429)throw Error("RATE_LIMITED");if(!r.ok)throw Error("BROKER_READ_FAILED");
+ return r.json();
+}
+async function run(slot){
+ const slotIso=iso(slot);
+ const claim=await sql("INSERT INTO sentinel_stream.m1_cycles(slot,status) VALUES($1,'RUNNING') ON CONFLICT DO NOTHING RETURNING slot",[slotIso]);
+ if(!claim.length)return {status:"DUPLICATE",execution_enabled:false};
+ let report={status:"BLOCKED",rows:[],execution_enabled:false,orders_sent:0};
+ try{
+  const c=await sql("SELECT cipher_value FROM sentinel_stream.provider_config WHERE id=1");if(c.length!==1)throw Error("CONFIG_UNAVAILABLE");
+  const token=decrypt(c[0].cipher_value),r=await broker(token,"/v1/accounts"),arr=Array.isArray(r)?r:r?.accounts;
+  const demos=(Array.isArray(arr)?arr:[]).filter(a=>a?.broker==="mt5"&&a.isDemo===true&&a.hot===true&&a.server==="FusionMarkets-Demo");
+  if(demos.length!==1)throw Error("UNIQUE_DEMO_REQUIRED");const id=demos[0].id;
+  const [a,cat]=await Promise.all([broker(token,"/v1/accounts/"+id),broker(token,"/v1/accounts/"+id+"/symbols")]);
+  if(a?.id!==id||a.broker!=="mt5"||a.isDemo!==true||a.status!=="online"||a.account?.accountType!=="demo")throw Error("DEMO_NOT_VERIFIED");
+  const symbols=selectMarkets(Array.isArray(cat)?cat:cat?.symbols,slot);
+  const states=await sql("SELECT symbol,model FROM sentinel_stream.m1_state WHERE symbol=ANY($1::text[])",["{"+symbols.join(",")+"}"]);
+  const models=Object.fromEntries(states.map(x=>[x.symbol,typeof x.model==="string"?JSON.parse(x.model):x.model]));
+  const results=await Promise.all(symbols.map(async symbol=>{
+   try{
+    const payload=await broker(token,"/v1/accounts/"+id+"/candles",{symbol,timeframe:"M1",from:iso(slot-12*MIN),to:iso(slot-1)});
+    const bars=normalize(payload,slot);if(!bars.length)return {symbol,status:"NO_FRESH_COMPLETE_M1"};
+    const r=learn(models[symbol],bars);
+    if(r.observations.length){
+     await sql("WITH s AS (INSERT INTO sentinel_stream.m1_state(symbol,bar_time,model) VALUES($1,$2,$3::jsonb) ON CONFLICT(symbol) DO UPDATE SET bar_time=EXCLUDED.bar_time,model=EXCLUDED.model WHERE sentinel_stream.m1_state.bar_time<EXCLUDED.bar_time RETURNING symbol) INSERT INTO sentinel_stream.m1_observations(symbol,minute,payload) SELECT s.symbol,(j->>'minute')::timestamptz,j FROM s CROSS JOIN jsonb_array_elements($4::jsonb) j ON CONFLICT DO NOTHING",[symbol,iso(r.model.last),JSON.stringify(r.model),JSON.stringify(r.observations)]);
+    }
+    return {symbol,status:"M1_READY",closed_bars:bars.length,new_bars:r.observations.length,samples:r.model.n,latest_bar:iso(bars.at(-1).time),age_ms:slot-bars.at(-1).time-MIN};
+   }catch(e){return {symbol,status:e?.message==="RATE_LIMITED"?"RATE_LIMITED":"READ_OR_STORAGE_FAILED"}}
+  }));
+  report={status:results.some(x=>x.status==="M1_READY")?"LEARNING_ACTIVE":"DATA_BLOCKED",rows:results,execution_enabled:false,orders_sent:0};
+ }catch(e){report.reason=/^[A-Z_]{1,60}$/.test(e?.message)?e.message:"RESEARCH_FAILED";}
+ await sql("UPDATE sentinel_stream.m1_cycles SET status=$2,payload=$3::jsonb,finished_at=now() WHERE slot=$1",[slotIso,report.status,JSON.stringify(report)]);
+ // Limit storage without touching other services' data.
+ if(new Date(slot).getUTCMinutes()===0)await sql("DELETE FROM sentinel_stream.m1_cycles WHERE slot<now()-interval '7 days'").catch(()=>[]);
+ if(new Date(slot).getUTCMinutes()===0)await sql("DELETE FROM sentinel_stream.m1_observations WHERE minute<now()-interval '7 days'").catch(()=>[]);
+ return report;
+}
+export default {async fetch(req){
+ const marker=req.headers.get("x-neon-trigger-invocation-id");
+ if(req.method!=="POST"||!marker)return new Response("Not authorized",{status:401});
+ let body;try{body=await req.json()}catch(_){return new Response("Bad request",{status:400})}
+ const slot=Date.parse(body?.data?.scheduled_at);
+ if(body?.version!==1||body?.invocation_id!==marker||body?.trigger?.name!==NAME||body?.trigger?.type!=="schedule"||!Number.isSafeInteger(slot)||slot%MIN||Date.now()-slot<0||Date.now()-slot>45000)return new Response("Not authorized",{status:401});
+ try{const r=await run(slot);console.log(JSON.stringify({event:"SENTINEL_M1_LEARNING",slot:iso(slot),...r}));return Response.json(r)}
+ catch(_){console.log(JSON.stringify({event:"SENTINEL_M1_LEARNING_ERROR",execution_enabled:false}));return Response.json({status:"ERROR",execution_enabled:false},{status:503})}
+}};
