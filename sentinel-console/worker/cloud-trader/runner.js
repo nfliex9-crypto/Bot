@@ -285,7 +285,11 @@ async function runCloudCycle(sql,{now=Date.now(),env=process.env,fetcher=fetch,p
     const slowSignal=slowReady?c.decide(symbol,m15,h1,now,"source_only",weeklyScore.policies):null;
     const fastSignal=fastReady?source.researchSignal(symbol,m5,h1,now,weeklyScore.policies,"M5"):null;
     row.timeframe_signals={M15:slowSignal?.family??null,M5:fastSignal?.family??null};
-    const signal=slowSignal||fastSignal;
+    // Aggregated bars are research evidence until independently validated
+    // against direct broker bars. Never let a recovery path arm a new order.
+    row.recovered_history={M5:fastHistory.provenance??null,M15:entryHistory.provenance??null,execution_enabled:false};
+    const signal=(entryHistory.provenance?null:slowSignal)||(fastHistory.provenance?null:fastSignal);
+    if(!signal&&(slowSignal||fastSignal)){row.status="RECOVERED_HISTORY_RESEARCH_ONLY";continue}
     row.timeframe=signal?.timeframe??"M15";
     if(!signal){row.status="NO_VALID_CLOSED_BAR_SIGNAL";continue}
     row.signal_hash=c.keyFor(a.id,signal).slice(0,20);

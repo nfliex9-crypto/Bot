@@ -59,6 +59,7 @@ async function loadHistory(read,account,symbol,tf,now,{allowRetry=true,deadline=
   attempts.push({hours,reason:x.reason,...x.meta});
   return x;
  }
+ if(clock()+25000>deadline)return {ok:false,reason:"HISTORY_BUDGET_EXHAUSTED",meta:{},bars:[],attempts};
  let result=await one(cfg.base);
  if(!result.ok&&allowRetry&&clock()+25000<=deadline){
   // Never synthesize missing bars or relax coverage/freshness checks.
