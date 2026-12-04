@@ -18,6 +18,7 @@ function radar(x){
 }
 function send(res,code,body){res.setHeader("Cache-Control","private, no-store, max-age=0");res.setHeader("X-Content-Type-Options","nosniff");res.setHeader("Cross-Origin-Resource-Policy","same-origin");return res.status(code).json(body)}
 function allowed(req,env){return req.method==="GET"&&env.SENTINEL_VERCEL_SSO==="enabled"&&/^sentinel-mt5-console(?:-[a-z0-9-]+)?\.vercel\.app$/.test(String(req.headers.host||"").toLowerCase())&&req.headers["sec-fetch-site"]!=="cross-site"}
+function demoContext(a){return a.length===1&&a[0].pinned_server==="MetaQuotes-Demo"&&["SHADOW_ONLY","UNVERIFIED_DEMO_TRIAL","DEMO_EXECUTION","VERIFIED_DEMO"].includes(a[0].mode);}
 async function handler(req,res){
  if(req.method!=="GET")return send(res,405,{ok:false,error:"READ_ONLY"});
  if(!allowed(req,process.env))return send(res,403,{ok:false,error:"PRIVATE_SSO_REQUIRED"});
@@ -25,8 +26,8 @@ async function handler(req,res){
  if(!SYMBOLS.has(symbol)||!["M15","H1"].includes(tf))return send(res,400,{ok:false,error:"INVALID_MARKET"});
  try{
  const sql=neon(process.env.DATABASE_URL);
- const a=await sql`SELECT account_id,mode,status,observed_at FROM sentinel_cloud_trader_cycles WHERE account_id IS NOT NULL ORDER BY observed_at DESC LIMIT 1`;
- if(a.length!==1||!["UNVERIFIED_DEMO_TRIAL","DEMO_EXECUTION","VERIFIED_DEMO"].includes(a[0].mode))return send(res,409,{ok:false,error:"DEMO_CONTEXT_UNAVAILABLE"});
+ const a=await sql`SELECT c.account_id,c.mode,c.status,c.observed_at,m.server AS pinned_server FROM sentinel_cloud_trader_cycles c JOIN sentinel_stream.meta_account_binding m ON m.id=1 AND m.server='MetaQuotes-Demo' AND c.account_id=m.provider_id ORDER BY c.observed_at DESC LIMIT 1`;
+ if(!demoContext(a))return send(res,409,{ok:false,error:"DEMO_CONTEXT_UNAVAILABLE"});
  const id=a[0].account_id;
  const [rows,counts,shadow,history,papers,bars,learn]=await Promise.all([
  sql`SELECT candidate_id,symbol,timeframe,family,status,spec,metrics,created_at,last_evaluated_at,reward_points,evaluated_cycles FROM sentinel_autonomy_candidates WHERE account_id=${id} ORDER BY created_at DESC,candidate_id LIMIT 500`,
@@ -59,4 +60,4 @@ async function handler(req,res){
  return send(res,200,{ok:true,as_of:new Date().toISOString(),trader_at:stamp(a[0].observed_at),shadow_at:stamp(s?.observed_at),shadow_status:clean(s?.status),scope:"DEMO_READ_ONLY",execution_enabled:false,candidates:rows.map(candidate),counts:counts.map(x=>({status:clean(x.status,64),n:num(x.n)})),truncated:counts.reduce((sum,x)=>sum+Number(x.n),0)>rows.length,radar:r,market_memory:pooled.markets.map(m=>({...m,observed_at:seen.get(m.symbol)?.observed_at||null})),reconciliation:evidence,lifecycle,v11,smart_market:smart,versions:{target:"V11",native:"V11_OFFLINE_TESTED",cloud_lifecycle:v11?"V11_SHADOW_EVIDENCE":"PENDING_V11_SHADOW_CYCLE",execution:"INCUMBENT_DEMO_UNVERIFIED_TRIAL",interface:"NEXUS"},quotes:quoteRows,cache:obs[0]?.market_cache?{status:clean(obs[0].market_cache.status,60),received:num(obs[0].market_cache.received),inserted:num(obs[0].market_cache.inserted)}:null,papers:papers.map(x=>({title:clean(x.title,240),topic:clean(x.topic,60),year:num(x.published_year),doi:/^10\.\d{4,9}\/[A-Za-z0-9._;()/:+-]{3,190}$/i.test(x.doi||"")?x.doi:null,at:stamp(x.last_seen_at)})),learnings:learn.map(x=>({symbol:clean(x.symbol,24),tf:clean(x.timeframe,8),bars:num(x.candle_count),reward:num(x.reward_points),at:stamp(x.generated_at)})),chart:{symbol,tf,source:chartSource,bars:data}});
  }catch(_){return send(res,503,{ok:false,error:"NEXUS_DATA_UNAVAILABLE"})}
 }
-module.exports=handler;module.exports._test={allowed,candidate,radar,num,clean};
+module.exports=handler;module.exports._test={allowed,candidate,radar,num,clean,demoContext};
