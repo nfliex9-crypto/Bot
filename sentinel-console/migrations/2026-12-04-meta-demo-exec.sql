@@ -1,0 +1,8 @@
+CREATE SCHEMA IF NOT EXISTS sentinel_demo_exec;
+CREATE TABLE IF NOT EXISTS sentinel_demo_exec.lease(id integer PRIMARY KEY CHECK(id=1),owner text NOT NULL,expires_at timestamptz NOT NULL);
+CREATE TABLE IF NOT EXISTS sentinel_demo_exec.intents(signal_hash text PRIMARY KEY CHECK(signal_hash ~ '^[a-f0-9]{64}$'),symbol text NOT NULL,side smallint NOT NULL CHECK(side IN (-1,1)),comment text NOT NULL UNIQUE,status text NOT NULL CHECK(status IN ('SUBMITTING','UNKNOWN','ACK','OPEN','CLOSED','NOT_SENT')),plan jsonb NOT NULL,risk_eur numeric NOT NULL CHECK(risk_eur>0),broker_ticket text,issued_at timestamptz NOT NULL DEFAULT now(),updated_at timestamptz NOT NULL DEFAULT now(),net_eur numeric,closed_at timestamptz);
+CREATE UNIQUE INDEX IF NOT EXISTS meta_demo_one_active ON sentinel_demo_exec.intents((1)) WHERE status IN ('SUBMITTING','UNKNOWN','ACK','OPEN');
+CREATE TABLE IF NOT EXISTS sentinel_demo_exec.actions(action_key text PRIMARY KEY CHECK(action_key ~ '^[a-f0-9]{64}$'),signal_hash text NOT NULL REFERENCES sentinel_demo_exec.intents(signal_hash),type text NOT NULL CHECK(type IN ('MODIFY','CLOSE')),status text NOT NULL CHECK(status IN ('SUBMITTING','UNKNOWN','ACK','CONFIRMED')),stop_loss numeric,updated_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE IF NOT EXISTS sentinel_demo_exec.cycles(slot timestamptz PRIMARY KEY,status text NOT NULL,payload jsonb NOT NULL);
+REVOKE ALL ON SCHEMA sentinel_demo_exec FROM PUBLIC,sentinel_stream_worker;
+REVOKE ALL ON ALL TABLES IN SCHEMA sentinel_demo_exec FROM PUBLIC,sentinel_stream_worker;

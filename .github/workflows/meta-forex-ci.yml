@@ -18,4 +18,4 @@ jobs:
       - working-directory: sentinel-console
         run: |
           node --check worker/realtime/meta-forex-minute.mjs
-          node --test tests/meta-v151-monitor.test.mjs tests/meta-structure-paper.test.mjs tests/meta-h1-context.test.mjs tests/meta-research-lab.test.mjs tests/meta-contract-audit.test.mjs tests/meta-forex-existing-minute.test.mjs tests/meta-forex-minute.test.mjs tests/minute-learning.test.mjs tests/m5-parity.test.mjs
+          node --test tests/meta-demo-executor.test.mjs tests/meta-v151-monitor.test.mjs tests/meta-structure-paper.test.mjs tests/meta-h1-context.test.mjs tests/meta-research-lab.test.mjs tests/meta-contract-audit.test.mjs tests/meta-forex-existing-minute.test.mjs tests/meta-forex-minute.test.mjs tests/minute-learning.test.mjs tests/m5-parity.test.mjs
