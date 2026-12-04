@@ -61,8 +61,9 @@ export async function paperCycle(sql,slot){
   await sql("UPDATE sentinel_stream.meta_paper_positions SET status=$2,outcome=$3::jsonb,updated_at=now() WHERE id=$1 AND status IN ('PENDING','OPEN')",[active.id,result.status,JSON.stringify(result)]);
   return {status:result.status,symbol:active.symbol,reason:result.reason??null,execution_enabled:false};
  }
- const [equity]=await sql("SELECT 3000+coalesce(sum((outcome->>'net_eur_proxy')::numeric) FILTER(WHERE status='CLOSED'),0) AS balance,count(*) FILTER(WHERE issued_at>=(date_trunc('day',now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC')) AS today,coalesce(sum((outcome->>'net_eur_proxy')::numeric) FILTER(WHERE status='CLOSED' AND (outcome->>'exit_at')::timestamptz>=(date_trunc('day',now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC')),0) AS today_pnl FROM sentinel_stream.meta_paper_positions");
- if(num(equity.balance)<=0||num(equity.today)>=2||num(equity.today_pnl)<=-0.04*num(equity.balance))return {status:"PAPER_DAILY_LIMIT",execution_enabled:false};
+ const [equity]=await sql("SELECT 3000+coalesce(sum((outcome->>'net_eur_proxy')::numeric) FILTER(WHERE status='CLOSED'),0) AS balance FROM sentinel_stream.meta_paper_positions");
+ // Paper research has no daily trade-count or loss cap. A depleted simulated balance cannot size a position.
+ if(!ok(num(equity?.balance))||num(equity.balance)<=0)return {status:"PAPER_EQUITY_DEPLETED",execution_enabled:false};
  const rows=await sql("WITH x AS (SELECT *,row_number() OVER(PARTITION BY symbol,timeframe ORDER BY bar_time DESC) rn FROM sentinel_stream.meta_higher_bars WHERE bar_time+CASE timeframe WHEN 'M5' THEN interval '5 minutes' WHEN 'M15' THEN interval '15 minutes' ELSE interval '1 hour' END<=$1 AND fetched_at<=$1) SELECT symbol,timeframe,bar_time,open,high,low,close,fetched_at FROM x WHERE rn<=64 ORDER BY symbol,timeframe,bar_time",[iso(slot)]);
  const audits=await sql("SELECT DISTINCT ON(symbol) symbol,payload FROM sentinel_stream.meta_contract_audit WHERE observed_at<=$1 AND observed_at>=$1::timestamptz-interval '90 minutes' ORDER BY symbol,observed_at DESC",[iso(slot)]);
  const map=new Map();for(const r of rows){const x=map.get(r.symbol)||{};(x[r.timeframe]??=[]).push(r);map.set(r.symbol,x);}
