@@ -33,7 +33,7 @@ async function run(c,slot){
  let report={status:"BLOCKED",orders_sent:0,management_sent:0,scope:"METAQUOTES_DEMO_ONLY"};
  const fence=async()=>{const [a]=await sql(approvalQ),l=await sql("SELECT owner FROM sentinel_demo_exec.lease WHERE id=1 AND owner=$1 AND expires_at>now()+interval '20 seconds'",[owner]);if(!approved(a,Date.now())||!l.length)throw Error("AUTH_OR_LEASE_EXPIRED");return a;};
  try{
-  const a=await fence(),keys=await sql("SELECT cipher_value FROM public.sentinel_mt5_cloud_config WHERE config_key='tickerall_api_token' LIMIT 1");if(keys.length!==1)throw Error("TICKERALL_KEY_UNAVAILABLE");
+  const a=await fence(),keys=await sql("SELECT cipher_value FROM sentinel_demo_exec.provider_config LIMIT 1");if(keys.length!==1)throw Error("TICKERALL_KEY_UNAVAILABLE");
   const token=decrypt(keys[0].cipher_value,c.key),read=api(token,a.provider_id);
   const [roster,account,orders,history]=await Promise.all([read.roster(),read.account(),read.orders(),read.history()]);
   if(!identity(a,roster,account,Date.now()))throw Error("DEMO_IDENTITY_UNVERIFIED");

@@ -1,0 +1,8 @@
+CREATE OR REPLACE VIEW sentinel_demo_exec.provider_config WITH (security_barrier=true) AS SELECT cipher_value FROM public.sentinel_mt5_cloud_config WHERE config_key='tickerall_api_token';
+GRANT USAGE ON SCHEMA sentinel_demo_exec,sentinel_stream TO sentinel_demo_executor;
+GRANT SELECT ON sentinel_demo_exec.provider_config,sentinel_stream.meta_account_binding,sentinel_stream.meta_demo_execution_approval TO sentinel_demo_executor;
+GRANT SELECT,INSERT,UPDATE ON sentinel_demo_exec.lease,sentinel_demo_exec.intents,sentinel_demo_exec.actions TO sentinel_demo_executor;
+GRANT SELECT,INSERT ON sentinel_demo_exec.cycles TO sentinel_demo_executor;
+REVOKE INSERT,UPDATE,DELETE,TRUNCATE ON sentinel_stream.meta_account_binding,sentinel_stream.meta_demo_execution_approval FROM sentinel_demo_executor;
+REVOKE ALL ON sentinel_demo_exec.provider_config FROM PUBLIC,sentinel_stream_worker;
+REVOKE DELETE,TRUNCATE ON sentinel_demo_exec.lease,sentinel_demo_exec.intents,sentinel_demo_exec.actions,sentinel_demo_exec.cycles FROM sentinel_demo_executor;
