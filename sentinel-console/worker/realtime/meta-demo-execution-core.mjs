@@ -26,10 +26,10 @@ export function requestFor(plan,symbol,tick,spec,equity,riskPct,now){
  if(!(volume>=spec.volumeMin&&volume<=spec.volumeMax&&volume*perLot<=riskBudget+1e-7))return fail("RISK_OR_VOLUME");
  return {ok:true,request:{type:"market",symbol,side:side===1?"BUY":"SELL",volume,stopLoss:Number(plan.stop.toFixed(spec.digits)),takeProfit:Number(plan.target.toFixed(spec.digits))},risk_eur:volume*perLot};
 }
-export function ownedPosition(p,intent){return !!p&&!!intent&&/^\d{1,20}$/.test(String(p.ticket))&&String(p.ticket)===String(intent.broker_ticket)&&p.comment===intent.comment&&p.symbol===intent.symbol&&String(p.side||p.type).toUpperCase()===(intent.side===1?"BUY":"SELL");}
+export function ownedPosition(p,intent){return !!p&&!!intent&&/^\d{1,20}$/.test(String(p.ticket))&&String(p.ticket)===String(intent.broker_ticket)&&p.comment===intent.comment&&p.symbol===intent.symbol&&String(p.side||p.type).toUpperCase()===(Number(intent.side)===1?"BUY":"SELL");}
 export function management(p,intent,bars,tick,spec,now){
  if(!ownedPosition(p,intent)||!tickOK(tick,p.symbol,now)||!contractOK(spec,p.symbol))return null;
- const opened=typeof p.openTime==="number"?(p.openTime<1e11?p.openTime*1000:p.openTime):Date.parse(p.openTime),entry=n(p.entryPrice??p.openPrice??p.priceOpen),sl=n(p.stopLoss),original=n(intent.plan?.stop),atr=n(intent.plan?.atr),side=intent.side;
+ const opened=typeof p.openTime==="number"?(p.openTime<1e11?p.openTime*1000:p.openTime):Date.parse(p.openTime),entry=n(p.entryPrice??p.openPrice??p.priceOpen),sl=n(p.stopLoss),original=n(intent.plan?.stop),atr=n(intent.plan?.atr),side=Number(intent.side);
  if(!Number.isFinite(opened)||!(entry>0&&sl>0&&original>0&&atr>0))return null;
  const risk=side*(entry-original);if(!(risk>0))return null;
  const start=Math.ceil(opened/300000)*300000,bs=bars.filter(x=>x.t>=start&&x.t+300000<=now);
@@ -41,3 +41,5 @@ export function management(p,intent,bars,tick,spec,now){
  if(side*(stop-sl)<spec.tickSize*.999||side*(trigger-stop)<=Math.max(spec.stopLevel,spec.freezeLevel)*spec.point+spec.tickSize)return null;
  return {type:"MODIFY",reason:"STRUCTURE_TRAIL",stopLoss:stop,key:hash("META_TRAIL",intent.signal_hash,p.ticket,stop)};
 }
+
+export function actionConfirmed(action,intent,position){if(!action||!intent||action.signal_hash!==intent.signal_hash)return false;if(action.type==="CLOSE")return intent.status==="CLOSED"&&typeof intent.broker_ticket==="string"&&/^\d{1,20}$/.test(intent.broker_ticket);return action.type==="MODIFY"&&ownedPosition(position,intent)&&Number.isFinite(Number(action.stop_loss))&&Number(action.stop_loss)>0&&Number(position.stopLoss)===Number(action.stop_loss);}

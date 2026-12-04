@@ -1,7 +1,7 @@
 // New, independent service. No shared research-worker permissions, no secrets in source.
 import crypto from "node:crypto";
 import {normalize,setup} from "./meta-structure-paper.mjs";
-import {SYMBOLS,approved,identity,tickOK,contractOK,requestFor,ownedPosition,management,hash} from "./meta-demo-execution-core.mjs";
+import {SYMBOLS,approved,identity,tickOK,contractOK,requestFor,ownedPosition,management,hash,actionConfirmed} from "./meta-demo-execution-core.mjs";
 import ticks from "./broker-ticks.cjs";
 const {streamProbeV2}=ticks;
 const iso=t=>new Date(t).toISOString(),safe=s=>String(s||"").replace(/[^A-Z0-9_]/gi,"_").slice(0,90);
@@ -41,11 +41,13 @@ async function run(c,slot){
   const intents=await sql("SELECT signal_hash,comment,symbol,side,status,broker_ticket,plan FROM sentinel_demo_exec.intents WHERE status IN ('SUBMITTING','UNKNOWN','ACK','OPEN') ORDER BY issued_at LIMIT 100");
   // Acknowledgments and network ambiguities are reconciled by exact comment/symbol/side and ticket.
   for(const i of intents){
-   const matches=[...account.positions,...closed].filter(x=>x.comment===i.comment&&x.symbol===i.symbol&&String(x.side||x.type).toUpperCase()===(i.side===1?"BUY":"SELL")&&/^\d{1,20}$/.test(String(x.ticket))&&(!i.broker_ticket||String(x.ticket)===String(i.broker_ticket)));
+   const matches=[...account.positions,...closed].filter(x=>x.comment===i.comment&&x.symbol===i.symbol&&String(x.side||x.type).toUpperCase()===(Number(i.side)===1?"BUY":"SELL")&&/^\d{1,20}$/.test(String(x.ticket))&&(!i.broker_ticket||String(x.ticket)===String(i.broker_ticket)));
    if(matches.length!==1)continue;const x=matches[0],open=account.positions.includes(x);
    if(open)await sql("UPDATE sentinel_demo_exec.intents SET status='OPEN',broker_ticket=$2,updated_at=now() WHERE signal_hash=$1",[i.signal_hash,String(x.ticket)]);
    else if(x.complete===true&&x.partial!==true&&[x.profit,x.swap,x.commission].every(v=>typeof v==="number"&&Number.isFinite(v))&&Number.isFinite(Date.parse(x.closeTime)))await sql("UPDATE sentinel_demo_exec.intents SET status='CLOSED',broker_ticket=$2,net_eur=$3,closed_at=$4,updated_at=now() WHERE signal_hash=$1",[i.signal_hash,String(x.ticket),x.profit+x.swap+x.commission,iso(Date.parse(x.closeTime))]);
   }
+  const actions=await sql("SELECT a.action_key,a.signal_hash,a.type,a.stop_loss,i.status AS intent_status,i.symbol,i.side,i.comment,i.broker_ticket FROM sentinel_demo_exec.actions a JOIN sentinel_demo_exec.intents i USING(signal_hash) WHERE a.status IN ('SUBMITTING','UNKNOWN','ACK') LIMIT 100");
+  for(const x of actions){const i={...x,status:x.intent_status},p=account.positions.find(z=>ownedPosition(z,i));if(actionConfirmed(x,i,p))await sql("UPDATE sentinel_demo_exec.actions SET status='CONFIRMED',updated_at=now() WHERE action_key=$1 AND status IN ('SUBMITTING','UNKNOWN','ACK')",[x.action_key]);}
   const remaining=await sql("SELECT signal_hash,comment,symbol,side,status,broker_ticket,plan FROM sentinel_demo_exec.intents WHERE status IN ('SUBMITTING','UNKNOWN','ACK','OPEN') LIMIT 100");
   if(remaining.some(x=>x.status!=="OPEN"))return {...report,status:"BROKER_RECONCILIATION_REQUIRED"};
   if(account.positions.length){
@@ -58,7 +60,7 @@ async function run(c,slot){
    if(!action||proof.transport?.rejected>0)return {...report,status:"MANAGING_WAIT",symbol:p.symbol};
    const fresh=await fence(),[rr,dd]=await Promise.all([read.roster(),read.account()]);
    if(fresh.provider_id!==a.provider_id||!identity(fresh,rr,dd,Date.now())||!dd.positions.some(x=>ownedPosition(x,i)&&x.stopLoss===p.stopLoss)||!tickOK(tick,p.symbol,Date.now()))return {...report,status:"MANAGEMENT_PREFLIGHT_CHANGED"};
-   const res=await sql("INSERT INTO sentinel_demo_exec.actions(action_key,signal_hash,type,status,stop_loss) VALUES($1,$2,$3,'SUBMITTING',$4) ON CONFLICT DO NOTHING RETURNING action_key",[action.key,i.signal_hash,action.type,action.stopLoss??null]);if(!res.length)return {...report,status:"MANAGEMENT_DUPLICATE"};
+   const res=await sql("INSERT INTO sentinel_demo_exec.actions(action_key,signal_hash,type,status,stop_loss) SELECT $1,$2,$3,'SUBMITTING',$4 WHERE EXISTS(SELECT 1 FROM sentinel_demo_exec.lease WHERE id=1 AND owner=$5 AND expires_at>now()+interval '20 seconds') AND EXISTS(SELECT 1 FROM sentinel_stream.meta_demo_execution_approval a JOIN sentinel_stream.meta_account_binding b ON b.id=a.binding_id AND b.provider_id=a.provider_id AND b.server=a.expected_server WHERE b.id=1 AND b.server='MetaQuotes-Demo' AND a.provider_id=$6 AND a.approved=true AND a.expires_at>now()+interval '30 seconds' AND a.scope='DEMO_TRIAL_ONLY') AND EXISTS(SELECT 1 FROM sentinel_demo_exec.intents WHERE signal_hash=$2 AND status='OPEN') AND NOT EXISTS(SELECT 1 FROM sentinel_demo_exec.actions WHERE signal_hash=$2 AND status IN ('SUBMITTING','UNKNOWN','ACK')) ON CONFLICT DO NOTHING RETURNING action_key",[action.key,i.signal_hash,action.type,action.stopLoss??null,owner,a.provider_id]);if(!res.length)return {...report,status:"MANAGEMENT_DUPLICATE"};
    try{if(action.type==="CLOSE")await read.close(p.ticket,action.key);else await read.modify(p.ticket,{stopLoss:action.stopLoss},action.key);await sql("UPDATE sentinel_demo_exec.actions SET status='ACK',updated_at=now() WHERE action_key=$1",[action.key]);return {...report,status:"MANAGEMENT_ACK_PENDING",management_sent:1,symbol:p.symbol};}catch{await sql("UPDATE sentinel_demo_exec.actions SET status='UNKNOWN',updated_at=now() WHERE action_key=$1",[action.key]);return {...report,status:"MANAGEMENT_UNKNOWN"};}
   }
   if(pending.length||remaining.length)return {...report,status:"BROKER_BOOK_NOT_FLAT"};
