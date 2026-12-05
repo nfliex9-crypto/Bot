@@ -93,7 +93,7 @@ test("market and time range selectors update actual chart without trade actions"
 });
 test("V4 API stays read-only and exposes real bounded scan/research histories",()=>{
  const api=fs.readFileSync(path.join(root,"api/live.js"),"utf8");
- const html=fs.readFileSync(path.join(root,"index.html"),"utf8");
+ const html=fs.readFileSync(path.join(root,"legacy.html"),"utf8");
  assert.match(api,/req\.method!=="GET"/);
  assert.match(api,/scan_history:scanHistory\.map/);
  assert.match(api,/amt_curriculum:/);
