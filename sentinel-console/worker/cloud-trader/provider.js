@@ -8,7 +8,7 @@ function provider(token,{fetcher=fetch,allowWrites=false,timeoutMs=12000}={}){
  async function call(method,path,body,key){
   const route=path.split('?')[0];
   const okay=method==="GET"&&(route==="/v1/accounts"||/^\/v1\/accounts\/[A-Za-z0-9_-]{3,128}(?:\/(?:candles|orders|history|deals-history|symbols(?:\/[A-Za-z0-9._#-]{2,24}\/(?:spec|quote))?))?$/.test(route));
-  const trade=method==="POST"&&/^\/v1\/accounts\/[A-Za-z0-9_-]{3,128}\/orders$/.test(route);
+  const trade=false;
   if(!okay&&!trade)throw Error("PROVIDER_ROUTE_NOT_ALLOWED");
   if(trade&&(!allowWrites||!/^[a-f0-9]{64}$/.test(key||"")))throw Error("REMOTE_ORDERS_DISABLED");
   if(trade&&(body?.type!=="market"||!SYMBOL.test(body?.symbol||"")||!["BUY","SELL"].includes(body?.side)||!(body.volume>0)||!(body.stopLoss>0)||!(body.takeProfit>0)||typeof body.comment!=="string"||body.comment.length>31))throw Error("UNSAFE_ORDER_BODY");
@@ -31,7 +31,7 @@ function provider(token,{fetcher=fetch,allowWrites=false,timeoutMs=12000}={}){
   },
   orders:id=>{if(!ACCOUNT.test(id))throw Error("INVALID_ACCOUNT_ID");return call("GET",`/v1/accounts/${id}/orders`)},
   history:id=>{if(!ACCOUNT.test(id))throw Error("INVALID_ACCOUNT_ID");return call("GET",`/v1/accounts/${id}/history`)},
-  submit:(id,request,key)=>{if(!ACCOUNT.test(id))throw Error("INVALID_ACCOUNT_ID");return call("POST",`/v1/accounts/${id}/orders`,request,key)}
+  submit:async()=>{throw Error("REMOTE_ORDERS_DISABLED_USE_GATEWAY")}
  };
 }
 module.exports={provider};

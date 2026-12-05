@@ -226,59 +226,7 @@ class MT5Broker(BaseBroker):
                 symbol, direction, lot_size, stop_loss, take_profit, comment
             )
 
-        try:
-            order_type = mt5.ORDER_TYPE_BUY if direction == "long" else mt5.ORDER_TYPE_SELL
-            tick = mt5.symbol_info_tick(symbol)
-            if tick is None:
-                return OrderResult(success=False, error="Cannot get tick data")
-
-            price = tick.ask if direction == "long" else tick.bid
-
-            request = {
-                "action": mt5.TRADE_ACTION_DEAL,
-                "symbol": symbol,
-                "volume": float(lot_size),
-                "type": order_type,
-                "price": price,
-                "sl": float(stop_loss),
-                "tp": float(take_profit),
-                "deviation": 20,
-                "magic": 123456,
-                "comment": comment,
-                "type_time": mt5.ORDER_TIME_GTC,
-                "type_filling": mt5.ORDER_FILLING_IOC,
-            }
-
-            result = mt5.order_send(request)
-
-            if result.retcode != mt5.TRADE_RETCODE_DONE:
-                logger.error(f"MT5 order failed: {result.retcode} - {result.comment}")
-                return OrderResult(
-                    success=False,
-                    error=f"MT5 error {result.retcode}: {result.comment}",
-                )
-
-            logger.info(
-                f"TRADE MT5 order placed: {symbol} {direction} {lot_size} lots "
-                f"ticket={result.order} @ {result.price}"
-            )
-
-            return OrderResult(
-                success=True,
-                order_id=str(result.order),
-                ticket=str(result.order),
-                symbol=symbol,
-                direction=direction,
-                lot_size=lot_size,
-                entry_price=result.price,
-                stop_loss=stop_loss,
-                take_profit=take_profit,
-                raw={"retcode": result.retcode, "volume": result.volume},
-            )
-
-        except Exception as e:
-            logger.error(f"MT5 place_order error: {e}")
-            return OrderResult(success=False, error=str(e))
+        return OrderResult(success=False, error="NATIVE_MT5_DISABLED_USE_GATEWAY")
 
     async def close_order(
         self,
@@ -288,46 +236,7 @@ class MT5Broker(BaseBroker):
         if self.paper_mode or not MT5_AVAILABLE:
             return await self._close_paper_order(ticket, lot_size)
 
-        try:
-            position = None
-            positions = mt5.positions_get(ticket=int(ticket))
-            if positions:
-                position = positions[0]
-
-            if position is None:
-                return OrderResult(success=False, error=f"Position {ticket} not found")
-
-            order_type = mt5.ORDER_TYPE_SELL if position.type == 0 else mt5.ORDER_TYPE_BUY
-            tick = mt5.symbol_info_tick(position.symbol)
-            price = tick.bid if order_type == mt5.ORDER_TYPE_SELL else tick.ask
-            vol = lot_size or position.volume
-
-            request = {
-                "action": mt5.TRADE_ACTION_DEAL,
-                "symbol": position.symbol,
-                "volume": float(vol),
-                "type": order_type,
-                "position": int(ticket),
-                "price": price,
-                "deviation": 20,
-                "magic": 123456,
-                "comment": "Close",
-                "type_time": mt5.ORDER_TIME_GTC,
-                "type_filling": mt5.ORDER_FILLING_IOC,
-            }
-
-            result = mt5.order_send(request)
-            success = result.retcode == mt5.TRADE_RETCODE_DONE
-
-            return OrderResult(
-                success=success,
-                ticket=ticket,
-                error=None if success else f"MT5 error {result.retcode}",
-            )
-
-        except Exception as e:
-            logger.error(f"MT5 close_order error: {e}")
-            return OrderResult(success=False, error=str(e))
+        return OrderResult(success=False, error="NATIVE_MT5_DISABLED_USE_GATEWAY")
 
     async def modify_order(
         self,
@@ -338,31 +247,7 @@ class MT5Broker(BaseBroker):
         if self.paper_mode or not MT5_AVAILABLE:
             return OrderResult(success=True, ticket=ticket)
 
-        try:
-            positions = mt5.positions_get(ticket=int(ticket))
-            if not positions:
-                return OrderResult(success=False, error=f"Position {ticket} not found")
-            pos = positions[0]
-
-            request = {
-                "action": mt5.TRADE_ACTION_SLTP,
-                "position": int(ticket),
-                "symbol": pos.symbol,
-                "sl": float(stop_loss) if stop_loss else pos.sl,
-                "tp": float(take_profit) if take_profit else pos.tp,
-            }
-
-            result = mt5.order_send(request)
-            success = result.retcode == mt5.TRADE_RETCODE_DONE
-            return OrderResult(
-                success=success,
-                ticket=ticket,
-                error=None if success else f"MT5 error {result.retcode}",
-            )
-
-        except Exception as e:
-            logger.error(f"MT5 modify_order error: {e}")
-            return OrderResult(success=False, error=str(e))
+        return OrderResult(success=False, error="NATIVE_MT5_DISABLED_USE_GATEWAY")
 
     async def get_open_orders(self) -> List[Dict]:
         if self.paper_mode or not MT5_AVAILABLE:

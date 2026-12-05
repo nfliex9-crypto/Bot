@@ -55,7 +55,7 @@ test("provider blocks cloud trading by default, allowlists methods and sends det
  const p=provider("fake_test_token_1234567890",{fetcher:fake,allowWrites:false});
  await assert.rejects(()=>p.submit("acc_demo",{type:"market",symbol:"EURUSD",side:"BUY",volume:.01,stopLoss:1,takeProfit:2,comment:"STC-abc"},"a".repeat(64)),/DISABLED/);
  const armed=provider("fake_test_token_1234567890",{fetcher:fake,allowWrites:true});
- await armed.submit("acc_demo",{type:"market",symbol:"EURUSD",side:"BUY",volume:.01,stopLoss:1,takeProfit:2,comment:"STC-abc"},"a".repeat(64));
+ await assert.rejects(()=>armed.submit("acc_demo",{type:"market",symbol:"EURUSD",side:"BUY",volume:.01,stopLoss:1,takeProfit:2,comment:"STC-abc"},"a".repeat(64)),/DISABLED/);
  assert.equal(seen.length,1);assert.equal(seen[0].opt.headers["Idempotency-Key"],"a".repeat(64));
  assert.equal(seen[0].opt.method,"POST");assert.ok(!seen[0].url.includes("secret"));
  await assert.rejects(()=>armed.submit("acc_demo",{type:"BUY_STOP",symbol:"EURUSD"},"a".repeat(64)),/UNSAFE/);

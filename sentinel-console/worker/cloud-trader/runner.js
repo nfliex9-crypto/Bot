@@ -193,7 +193,7 @@ async function runCloudCycle(sql,{now=Date.now(),env=process.env,fetcher=fetch,p
     SENTINEL_CLOUD_ENABLE_DEMO:"YES_I_AUTHORIZE_SENTINEL_DEMO_ONLY",
     SENTINEL_CLOUD_UNVERIFIED_TRIAL:"YES_EXPLICIT_DEMO_TRIAL",
     SENTINEL_CLOUD_ACCOUNT_ID:a.id}:env;
-  const enabled=databaseApproved&&mondayDemoEntryWindow(now)&&c.demoExecutionAllowed(armedEnv,a);
+  const enabled=false; // Legacy execution retired: research only. Gateway v2 is the sole writer.
   report.start_not_before_utc=FIRST_DEMO_ENTRY_UTC;
   report.monday_gate_open=mondayDemoEntryWindow(now);
   report.mode=enabled?"UNVERIFIED_DEMO_TRIAL":databaseApproved&&!mondayDemoEntryWindow(now)?"SCHEDULED_DEMO":"SHADOW_ONLY";
@@ -373,7 +373,7 @@ async function runCloudCycle(sql,{now=Date.now(),env=process.env,fetcher=fetch,p
         else {
          row.risk_at_stop=Number(safety.risk.toFixed(2));row.opportunity_score=reRank.score;
          try {
-          const placed=await write.submit(a.id,{...ready.request,comment},digest);
+          throw Error("LEGACY_EXECUTION_DISABLED_USE_GATEWAY");
           row.status="ACK_PENDING_RECONCILIATION";row.trades_submitted=1;report.orders_sent++;
           await sql`UPDATE sentinel_cloud_trader_intents SET status='ACK_PENDING_RECONCILIATION',broker_ticket=${String(placed?.ticket||"")},updated_at=NOW() WHERE account_id=${a.id} AND signal_hash=${digest} AND status='SUBMITTING'`;
          }catch(e){
