@@ -1,6 +1,6 @@
 // New, independent service. No shared research-worker permissions, no secrets in source.
 import crypto from "node:crypto";
-import {execute} from "./order-gateway.mjs";
+import {execute,reconcileCycle} from "./order-gateway.mjs";
 import {normalize,setup} from "./meta-structure-paper.mjs";
 import {SYMBOLS,approved,identity,tickOK,contractOK,requestFor,ownedPosition,management,hash,actionConfirmed} from "./meta-demo-execution-core.mjs";
 import ticks from "./broker-ticks.cjs";
@@ -32,8 +32,11 @@ async function run(c,slot){
  const sql=(q,p)=>db(c,q,p),report={status:"BLOCKED",orders_sent:0,scope:"METAQUOTES_DEMO_ONLY"};
  const [a]=await sql(approvalQ);if(!approved(a,Date.now()))return {...report,status:"ACCOUNT_APPROVAL_NOT_VALID_AT_025"};
  const keys=await sql("SELECT cipher_value FROM sentinel_demo_exec.provider_config LIMIT 1");if(keys.length!==1)return {...report,status:"TICKERALL_KEY_UNAVAILABLE"};
- const token=decrypt(keys[0].cipher_value,c.key),read=api(token,a.provider_id),[roster,account]=await Promise.all([read.roster(),read.account()]);
+ const token=decrypt(keys[0].cipher_value,c.key),read=api(token,a.provider_id),[roster,account,orders,history]=await Promise.all([read.roster(),read.account(),read.orders(),read.history()]);
  if(!identity(a,roster,account,Date.now()))return {...report,status:"DEMO_IDENTITY_UNVERIFIED"};
+ const pending=Array.isArray(orders)?orders:orders?.orders,closed=Array.isArray(history)?history:history?.trades;
+ const book=await reconcileCycle({sql,id:a.provider_id,positions:account.positions,pending,closed});
+ if(book!=="RECONCILED")return {...report,status:book};
  const plans=[];
  for(const s of ["XAUUSD","EURUSD"]){try{
  const [sp,m5,m15,h1,proof]=await Promise.all([read.spec(s),read.bars(s,"M5",12),read.bars(s,"M15",48),read.bars(s,"H1",96),streamProbeV2(token,a.provider_id,[s],{budgetMs:8000})]);

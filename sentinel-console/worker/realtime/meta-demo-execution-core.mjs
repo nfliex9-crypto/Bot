@@ -23,7 +23,8 @@ export function requestFor(plan,symbol,tick,spec,equity,riskPct,now){
  if(!aligned(plan.stop)||!aligned(plan.target))return fail("PRICE_GRID");
  const riskBudget=equity*Number(riskPct)/100,perLot=(d+2*spec.tickSize)/spec.tickSize*spec.tickValueAccount,raw=Math.min(spec.volumeMax,riskBudget/perLot);
  const volume=Number((Math.floor(raw/spec.volumeStep+1e-9)*spec.volumeStep).toFixed(8));
- if(!(volume>=spec.volumeMin&&volume<=spec.volumeMax&&volume*perLot<=riskBudget+1e-7))return fail("RISK_OR_VOLUME");
+ if(volume<spec.volumeMin)return fail("BELOW_MIN_VOLUME");
+ if(!(volume<=spec.volumeMax&&volume*perLot<=riskBudget+1e-7))return fail("RISK_OR_VOLUME");
  return {ok:true,request:{type:"market",symbol,side:side===1?"BUY":"SELL",volume,stopLoss:Number(plan.stop.toFixed(spec.digits)),takeProfit:Number(plan.target.toFixed(spec.digits))},risk_eur:volume*perLot};
 }
 export function ownedPosition(p,intent){return !!p&&!!intent&&/^\d{1,20}$/.test(String(p.ticket))&&String(p.ticket)===String(intent.broker_ticket)&&p.comment===intent.comment&&p.symbol===intent.symbol&&String(p.side||p.type).toUpperCase()===(Number(intent.side)===1?"BUY":"SELL");}

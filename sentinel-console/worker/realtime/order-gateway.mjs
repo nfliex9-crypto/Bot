@@ -12,6 +12,17 @@ export function reconciliation(positions,orders,intents,symbol){
  if([...positions,...orders].some(p=>p.symbol===symbol))return "MANUAL_SYMBOL_OCCUPIED";
  return "RECONCILED";
 }
+export async function reconcileCycle({sql,id,positions,pending,closed,symbol=null,excludeHash=null}){
+ if(![positions,pending,closed].every(Array.isArray))return "BROKER_BOOK_UNKNOWN";
+  let intents=await sql("SELECT * FROM sentinel_gateway_v2.intents WHERE account_id=$1 AND status IN ('RESERVED','SUBMITTING','UNKNOWN','ACK','OPEN') AND ($2::text IS NULL OR signal_hash<>$2)",[id,excludeHash]);
+  for(const i of intents){
+   const open=positions.filter(x=>match(x,i)),done=closed.filter(x=>match(x,i)&&x.complete===true&&x.partial!==true);
+   if(open.length===1&&done.length===0)await sql("UPDATE sentinel_gateway_v2.intents SET status='OPEN',broker_ticket=$2,updated_at=now() WHERE signal_hash=$1 AND status IN ('SUBMITTING','UNKNOWN','ACK','OPEN')",[i.signal_hash,String(open[0].ticket)]);
+   else if(open.length===0&&done.length===1)await sql("UPDATE sentinel_gateway_v2.intents SET status='CLOSED',broker_ticket=$2,updated_at=now() WHERE signal_hash=$1 AND status IN ('SUBMITTING','UNKNOWN','ACK','OPEN')",[i.signal_hash,String(done[0].ticket)]);
+  }
+  intents=await sql("SELECT * FROM sentinel_gateway_v2.intents WHERE account_id=$1 AND status IN ('RESERVED','SUBMITTING','UNKNOWN','ACK','OPEN') AND ($2::text IS NULL OR signal_hash<>$2)",[id,excludeHash]);
+  return reconciliation(positions,pending,intents,symbol);
+}
 export async function execute({sql,read,token,approval,signal,probe,fetcher=fetch,clock=Date.now,dryRun=true}){
  const result=(status,extra={})=>({status,orders_sent:0,...extra});
  const s=signal?.symbol,p=signal?.plan,strategy=p?.strategy;
@@ -24,14 +35,7 @@ export async function execute({sql,read,token,approval,signal,probe,fetcher=fetc
   if(!identity(approval,roster,account,now))return {reason:"DEMO_IDENTITY_UNVERIFIED"};
   const pending=Array.isArray(orders)?orders:orders?.orders,closed=Array.isArray(history)?history:history?.trades;
   if(!Array.isArray(pending)||!Array.isArray(closed))return {reason:"BROKER_BOOK_UNKNOWN"};
-  let intents=await sql("SELECT * FROM sentinel_gateway_v2.intents WHERE account_id=$1 AND status IN ('RESERVED','SUBMITTING','UNKNOWN','ACK','OPEN') AND signal_hash<>$2",[id,key]);
-  for(const i of intents){
-   const open=account.positions.filter(x=>match(x,i)),done=closed.filter(x=>match(x,i)&&x.complete===true&&x.partial!==true);
-   if(open.length===1&&done.length===0)await sql("UPDATE sentinel_gateway_v2.intents SET status='OPEN',broker_ticket=$2,updated_at=now() WHERE signal_hash=$1 AND status IN ('SUBMITTING','UNKNOWN','ACK','OPEN')",[i.signal_hash,String(open[0].ticket)]);
-   else if(open.length===0&&done.length===1)await sql("UPDATE sentinel_gateway_v2.intents SET status='CLOSED',broker_ticket=$2,updated_at=now() WHERE signal_hash=$1 AND status IN ('SUBMITTING','UNKNOWN','ACK','OPEN')",[i.signal_hash,String(done[0].ticket)]);
-  }
-  intents=await sql("SELECT * FROM sentinel_gateway_v2.intents WHERE account_id=$1 AND status IN ('RESERVED','SUBMITTING','UNKNOWN','ACK','OPEN') AND signal_hash<>$2",[id,key]);
-  const book=reconciliation(account.positions,pending,intents,s);if(book!=="RECONCILED")return {reason:book};
+  const book=await reconcileCycle({sql,id,positions:account.positions,pending,closed,symbol:s,excludeHash:key});if(book!=="RECONCILED")return {reason:book};
   if(!tickOK(tick,s,now)||proof.transport?.rejected>0)return {reason:"BROKER_CLOCK_REQUIRED"};
   const [policy]=await sql("SELECT max_spread_bps,cost_buffer_eur_per_lot FROM sentinel_gateway_v2.symbol_policy WHERE symbol=$1",[s]);
   const [ap]=await sql("SELECT risk_pct FROM sentinel_gateway_v2.strategy_approval WHERE strategy_id=$1 AND symbol=$2 AND revoked_at IS NULL AND expires_at>now() ORDER BY approved_at DESC LIMIT 1",[strategy,s]);
