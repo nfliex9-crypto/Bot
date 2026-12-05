@@ -21,5 +21,5 @@ jobs:
         with:
           node-version: '24'
       - run: npm ci --ignore-scripts
-      - run: node --test tests/cursor-smc.test.cjs tests/autonomy.test.cjs
+      - run: node --test tests/cursor-smc.test.cjs tests/autonomy.test.cjs tests/broker-hypotheses.test.cjs
       - run: npm test

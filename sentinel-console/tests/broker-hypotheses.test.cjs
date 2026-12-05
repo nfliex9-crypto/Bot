@@ -2,6 +2,8 @@
 const test=require("node:test");
 const assert=require("node:assert/strict");
 const hypotheses=require("../brain/broker-hypotheses.js");
+const factory=require("../brain/strategy-factory.js");
+const smc=require("../brain/cursor-smc.js");
 const {normalizeBatch}=require("../brain/broker-ingestion.js");
 function demoBars(n=1300){
  let p=1.08;
@@ -18,7 +20,8 @@ test("real MT5 OHLC without broker spreads generates ONLY unverified hypotheses"
  const x=hypotheses.proxyHypotheses(data,{symbol:"EURUSD",timeframe:"M15",
   coverage:"complete",missingSpreadRatio:1});
  assert.equal(x.status,"OHLC_HYPOTHESES_ONLY");
- assert.ok(x.hypotheses.length>16&&x.hypotheses.length<=24);
+ assert.ok(x.hypotheses.length>=factory.seeds().length&&x.hypotheses.length<=factory.seeds().length+8);
+ for(const family of smc.FAMILIES)assert.ok(x.hypotheses.some(h=>h.family===family));
  assert.equal(x.assumptions.transaction_cost_model,"DISABLED");
  assert.equal(x.assumptions.score_basis,"GROSS_PRICE_ONLY");
  assert.equal(x.reward_points,0);
@@ -40,7 +43,7 @@ test("stored MT5 hypotheses stay separate from verified broker strategy candidat
  const out=await hypotheses.recordBrokerHypotheses(sql,{
   account:"acc_unit_demo",symbol:"EURUSD",timeframe:"M15",batch
  });
- assert.ok(out.count>16&&out.count<=24);
+ assert.ok(out.count>=factory.seeds().length&&out.count<=factory.seeds().length+8);
  assert.equal(out.reward_points,0);
  assert.equal(out.execution_enabled,false);
  assert.ok(calls.some(c=>c.query.includes("sentinel_autonomy_broker_hypotheses")));
