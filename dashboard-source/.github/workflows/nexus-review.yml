@@ -1,0 +1,37 @@
+name: NEXUS isolated review
+on:
+  push:
+    branches: [sentinel-nexus-secure-v1]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - working-directory: sentinel-console
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm audit --omit=dev --audit-level=high
+          node --check nexus.js
+          node --check api/nexus.js
+          node --test tests/nexus.test.cjs tests/nexus-evidence.test.cjs
+          node --check worker/cloud-trader/runner.js
+          node --test tests/cloud-trader.test.cjs
+          node --check worker/cloud-trader/neon-shadow-v11-smart.mjs
+          node --test tests/v11-smart-market.test.mjs tests/v11-cloud-parity.test.mjs tests/nexus-stream-diagnostics.test.mjs tests/nexus-cache.test.mjs tests/cross-market-v1.test.mjs tests/cloud-reconciliation-v2.test.mjs tests/cloud-tick-proof.test.mjs
+      - working-directory: sentinel-console
+        run: |
+          npx --no-install playwright install --with-deps chromium
+          node --test tests/nexus-browser.test.cjs
+      - working-directory: sentinel-bridge
+        run: |
+          npm ci --omit=dev --ignore-scripts --no-audit --no-fund
+          npm audit --omit=dev --audit-level=high

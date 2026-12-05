@@ -1,0 +1,53 @@
+name: Export pinned Sentinel source snapshots
+on:
+  push:
+    branches: [sentinel-export-20261205]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  export:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Export tracked source, without credentials or nested archives
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/sentinel-export
+          git archive HEAD bot-source dashboard-source EXPORT.md | tar -x -C /tmp/sentinel-export
+          python3 - <<'PY'
+          from pathlib import Path
+          import re,hashlib,json
+          root=Path('/tmp/sentinel-export')
+          patterns=[
+            re.compile(r'-----BEGIN (?:RSA |EC |OPENSSH |DSA |ENCRYPTED )?PRIVATE KEY-----'),
+            re.compile(r'\b(?:ghp_|gho_|ghu_|ghs_|ghr_)[A-Za-z0-9]{30,}\b'),
+            re.compile(r'\bgithub_pat_[A-Za-z0-9_]{40,}\b'),
+            re.compile(r'\bAKIA[0-9A-Z]{16}\b'),
+            re.compile(r'\bsk-(?:proj-|svcacct-)?[A-Za-z0-9_-]{35,}\b'),
+            re.compile(r'postgres(?:ql)?://[^\s:/@]+:[^\s/@]+@[^\s/]*\.neon\.tech',re.I),
+          ]
+          manifest=[]; excluded=[]; blocked=[]
+          for f in sorted(root.rglob('*')):
+              if f.is_symlink(): raise SystemExit('Unexpected symlink: '+str(f.relative_to(root)))
+              if not f.is_file(): continue
+              rel=f.relative_to(root).as_posix()
+              if (f.name.startswith('.env') and f.name!='.env.example') or f.suffix.lower() in {'.pem','.key','.pfx','.p12','.sqlite','.db','.zip'}:
+                  excluded.append(rel);f.unlink();continue
+              data=f.read_bytes()
+              if any(p.search(data.decode('utf-8',errors='ignore')) for p in patterns):
+                  blocked.append(rel);continue
+              manifest.append({'path':rel,'bytes':len(data),'sha256':hashlib.sha256(data).hexdigest()})
+          if blocked: raise SystemExit('Review potential credentials in paths only: '+', '.join(blocked))
+          (root/'manifest.json').write_text(json.dumps({'files':manifest,'excluded':excluded},indent=2)+'\n')
+          print('Exported',len(manifest),'files. Excluded',len(excluded),'nested archives or credential-bearing file types.')
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Sentinel-source-snapshots-20261205
+          path: /tmp/sentinel-export/
+          include-hidden-files: true
+          retention-days: 7

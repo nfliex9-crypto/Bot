@@ -1,0 +1,21 @@
+{
+  "name": "sentinel-mt5-console",
+  "version": "1.1.0",
+  "private": true,
+  "description": "Isolated MT5 demo remote monitoring console",
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@neondatabase/serverless": "1.0.2"
+  },
+  "scripts": {
+    "autonomy:once": "node worker/cron.js",
+    "autonomy:loop": "node worker/runner.js",
+    "cloud:once": "node worker/cloud-trader/cron.js",
+    "cloud:loop": "node worker/cloud-trader/service.js"
+  },
+  "devDependencies": {
+    "playwright": "1.58.2"
+  }
+}

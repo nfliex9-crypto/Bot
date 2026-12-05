@@ -1,0 +1,67 @@
+name: Build verified forex-only Demo bundle
+on:
+  push:
+    branches: [sentinel-nexus-secure-v1]
+    paths:
+      - '.github/workflows/sentinel-forex-demo-bundle.yml'
+      - 'sentinel-console/worker/**'
+      - 'sentinel-console/brain/**'
+      - 'sentinel-console/package-lock.json'
+      - 'sentinel-console/package.json'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  bundle:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Test and build locked source
+        working-directory: sentinel-console
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm ci --omit=dev --ignore-scripts --no-audit --no-fund
+          npm audit --omit=dev --audit-level=high
+          node --test tests/cloud-trader.test.cjs tests/v11-cloud-parity.test.mjs tests/cloud-reconciliation-v2.test.mjs tests/v11-smart-entry.test.cjs tests/source-demo-signals.test.cjs tests/weekly-demo-review.test.cjs tests/v11-forward-research.test.cjs
+          build="$(mktemp -d)"
+          mkdir -p "$build/tool" "$build/dist"
+          curl --proto '=https' --tlsv1.2 --fail --silent --show-error --max-time 60 'https://registry.npmjs.org/@esbuild/linux-x64/-/linux-x64-0.25.12.tgz' -o "$build/esbuild.tgz"
+          test "$(openssl dgst -sha512 -binary "$build/esbuild.tgz" | base64 -w0)" = 'uqZMTLr/zR/ed4jIGnwSLkaHmPjOjJvnm6TVVitAa08SLS9Z0VM8wIRx7gWbJB5/J54YuIMInDquWyYvQLZkgw=='
+          tar -xzf "$build/esbuild.tgz" -C "$build/tool" package/bin/esbuild
+          test "$("$build/tool/package/bin/esbuild" --version)" = 0.25.12
+          "$build/tool/package/bin/esbuild" worker/neon-entry-bundle.mjs --bundle --platform=node --target=node24 --format=esm --banner:js='import { createRequire } from "node:module"; const require = createRequire(import.meta.url);' --outfile="$build/dist/index.mjs"
+          node --check "$build/dist/index.mjs"
+          BUNDLE="$build/dist/index.mjs" node --input-type=module -e '
+            const m=await import("file://"+process.env.BUNDLE);
+            if(!m.default || typeof m.default.fetch!=="function") throw Error("INVALID_EXPORT");
+            const get=await m.default.fetch(new Request("https://test.invalid",{method:"GET"}));
+            if(get.status!==405) throw Error("GET_GUARD_FAILED");
+            const post=await m.default.fetch(new Request("https://test.invalid",{method:"POST",body:"{}"}));
+            if(post.status!==401) throw Error("POST_GUARD_FAILED");
+            console.log("FOREX_BUNDLE_AUTH_SMOKE_SUCCESS");
+          '
+          (cd "$build/dist" && zip -X -q /tmp/sentinel-forex-demo.zip index.mjs)
+          echo "SOURCE_COMMIT=$GITHUB_SHA"
+          echo "BUNDLE_BYTES=$(stat -c%s /tmp/sentinel-forex-demo.zip)"
+          echo "BUNDLE_SHA256=$(sha256sum /tmp/sentinel-forex-demo.zip | cut -d' ' -f1)"
+      - name: Upload source bundle
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: sentinel-forex-demo-neon-bundle
+          path: /tmp/sentinel-forex-demo.zip
+          retention-days: 7
+      - name: Publish public-source ZIP transport
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "ZIPCHUNKS_BEGIN"
+          base64 -w0 /tmp/sentinel-forex-demo.zip | fold -w 6000 | sed 's/^/ZIPCHUNK:/'
+          echo
+          echo "ZIPCHUNKS_END"

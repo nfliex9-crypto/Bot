@@ -1,0 +1,30 @@
+{
+  "version": 2,
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-store"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        }
+      ]
+    }
+  ],
+  "git": {
+    "deploymentEnabled": {
+      "sentinel-console-isolated-v1": false,
+      "sentinel-quant-hardening-20261118": false,
+      "sentinel-independent-trader-v1": false
+    }
+  },
+  "installCommand": "npm ci --omit=dev --ignore-scripts --no-audit --no-fund"
+}

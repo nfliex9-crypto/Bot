@@ -1,0 +1,62 @@
+{
+  "version": 2,
+  "functions": {
+    "api/gateway.js": {
+      "maxDuration": 15
+    },
+    "api/free-mt5.js": {
+      "maxDuration": 30
+    },
+    "api/brain.js": {
+      "maxDuration": 30
+    },
+    "api/autonomy.js": {
+      "maxDuration": 15
+    },
+    "api/live.js": {
+      "maxDuration": 30
+    },
+    "api/adaptive-v3.js": {
+      "maxDuration": 60
+    },
+    "api/nexus.js": {
+      "maxDuration": 30
+    }
+  },
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "X-Frame-Options",
+          "value": "DENY"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(), microphone=(), geolocation=()"
+        },
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'none'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self'; img-src 'self' data:; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+        }
+      ]
+    }
+  ],
+  "git": {
+    "deploymentEnabled": {
+      "sentinel-console-isolated-v1": false,
+      "sentinel-quant-hardening-20261118": false,
+      "sentinel-independent-trader-v1": false
+    }
+  },
+  "ignoreCommand": "if [ \"$VERCEL_GIT_COMMIT_REF\" = \"sentinel-nexus-secure-v1\" ]; then exit 1; else exit 0; fi",
+  "installCommand": "npm ci --omit=dev --ignore-scripts --no-audit --no-fund"
+}
