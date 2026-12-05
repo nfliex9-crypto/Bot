@@ -49,16 +49,15 @@ test("demo orders require exact account plus triple local authorization",()=>{
  assert.equal(c.demoExecutionAllowed({...env,SENTINEL_CLOUD_MODE:"research"},demo),false);
  assert.equal(c.demoExecutionAllowed({...env,SENTINEL_CLOUD_UNVERIFIED_TRIAL:""},demo),false);
 });
-test("provider blocks cloud trading by default, allowlists methods and sends deterministic idempotency header when armed",async()=>{
+test("legacy provider rejects orders even when armed",async()=>{
  const seen=[];
  const fake=async(url,opt)=>{seen.push({url,opt});return {ok:true,json:async()=>({status:"open",ticket:123})}};
  const p=provider("fake_test_token_1234567890",{fetcher:fake,allowWrites:false});
  await assert.rejects(()=>p.submit("acc_demo",{type:"market",symbol:"EURUSD",side:"BUY",volume:.01,stopLoss:1,takeProfit:2,comment:"STC-abc"},"a".repeat(64)),/DISABLED/);
  const armed=provider("fake_test_token_1234567890",{fetcher:fake,allowWrites:true});
  await assert.rejects(()=>armed.submit("acc_demo",{type:"market",symbol:"EURUSD",side:"BUY",volume:.01,stopLoss:1,takeProfit:2,comment:"STC-abc"},"a".repeat(64)),/DISABLED/);
- assert.equal(seen.length,1);assert.equal(seen[0].opt.headers["Idempotency-Key"],"a".repeat(64));
- assert.equal(seen[0].opt.method,"POST");assert.ok(!seen[0].url.includes("secret"));
- await assert.rejects(()=>armed.submit("acc_demo",{type:"BUY_STOP",symbol:"EURUSD"},"a".repeat(64)),/UNSAFE/);
+ assert.equal(seen.length,0);
+ await assert.rejects(()=>armed.submit("acc_demo",{type:"BUY_STOP",symbol:"EURUSD"},"a".repeat(64)),/DISABLED/);
 });
 test("cloud runner remains unarmed under existing demo connection and records shadow cycles",async()=>{
  const now=Date.UTC(2026,10,18,20,0),{m,h}=signalFixture(now),seen=[],data={};
