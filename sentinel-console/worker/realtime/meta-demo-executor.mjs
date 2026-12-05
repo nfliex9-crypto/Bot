@@ -2,6 +2,7 @@
 import crypto from "node:crypto";
 import {execute,reconcileCycle} from "./order-gateway.mjs";
 import {normalize,setup} from "./meta-structure-paper.mjs";
+import {recoverWindow,expectedWeekend} from "./phase-a-history.mjs";
 import {SYMBOLS,approved,identity,tickOK,contractOK,requestFor,ownedPosition,management,hash,actionConfirmed} from "./meta-demo-execution-core.mjs";
 import ticks from "./broker-ticks.cjs";
 const {streamProbeV2}=ticks;
@@ -21,7 +22,7 @@ function api(token,id){
  }
  const sym=s=>{if(!rx.test(s)||!SYMBOLS.includes(s))throw Error("SYMBOL_INVALID");return s;};
  const ticket=t=>{if(!/^\d{1,20}$/.test(String(t)))throw Error("TICKET_INVALID");return String(t);};
- return {roster:()=>call("/v1/accounts"),account:()=>call(root),orders:()=>call(root+"/orders"),history:()=>call(root+"/history"),catalog:()=>call(root+"/symbols"),spec:s=>call(root+"/symbols/"+sym(s)+"/spec"),bars:(s,tf,hours)=>call(root+"/candles?symbol="+encodeURIComponent(sym(s))+"&timeframe="+tf+"&hours="+hours)};
+ return {roster:()=>call("/v1/accounts"),account:()=>call(root),orders:()=>call(root+"/orders"),history:()=>call(root+"/history"),catalog:()=>call(root+"/symbols"),spec:s=>call(root+"/symbols/"+sym(s)+"/spec"),bars:(s,tf,hours)=>call(root+"/candles?symbol="+encodeURIComponent(sym(s))+"&timeframe="+tf+"&hours="+hours),barsRange:(s,tf,from,to)=>call(root+"/candles?symbol="+encodeURIComponent(sym(s))+"&timeframe="+tf+"&from="+encodeURIComponent(iso(from))+"&to="+encodeURIComponent(iso(to)))};
 }
 function brokerBars(raw,tf,now){
  const n={M5:300000,M15:900000,H1:3600000}[tf];if(!n||!Array.isArray(raw?.candles)||raw.timeBasis&&String(raw.timeBasis).toLowerCase()!=="utc")return [];
@@ -37,14 +38,19 @@ async function run(c,slot){
  const pending=Array.isArray(orders)?orders:orders?.orders,closed=Array.isArray(history)?history:history?.trades;
  const book=await reconcileCycle({sql,id:a.provider_id,positions:account.positions,pending,closed});
  if(book!=="RECONCILED")return {...report,status:book};
- const plans=[];
+ const weekend=expectedWeekend(Date.now());if(weekend)return {...report,status:weekend};
+ const plans=[],diagnostics=[];
  for(const s of ["XAUUSD","EURUSD"]){try{
- const [sp,m5,m15,h1,proof]=await Promise.all([read.spec(s),read.bars(s,"M5",12),read.bars(s,"M15",48),read.bars(s,"H1",96),streamProbeV2(token,a.provider_id,[s],{budgetMs:8000})]);
+ const at=Date.now(),deadline=at+30000;
+ const [sp,m5,m15,h1]=await Promise.all([read.spec(s),...["M5","M15","H1"].map(tf=>recoverWindow(read,s,tf,at,{deadline}))]);
+ const histories={M5:m5.reason,M15:m15.reason,H1:h1.reason};diagnostics.push({symbol:s,histories});
+ if(![m5,m15,h1].every(x=>x.ok))continue;
+ const proof=await streamProbeV2(token,a.provider_id,[s],{budgetMs:8000});
  const now=Date.now(),spec=sp?.spec,tick=proof.ticks?.[s];if(!contractOK(spec,s)||!tickOK(tick,s,now)||proof.transport?.rejected>0)continue;
- const plan=setup(brokerBars(m5,"M5",now),brokerBars(m15,"M15",now),brokerBars(h1,"H1",now),{status:"BROKER_CONTRACT_VERIFIED",account_currency:"EUR",tick_size:spec.tickSize,tick_value_account:spec.tickValueAccount,volume_min:spec.volumeMin,volume_step:spec.volumeStep,spread_bps:10000*(tick.ask-tick.bid)/((tick.ask+tick.bid)/2)},now,.25,account.account.equity);
+ const plan=setup(m5.bars,m15.bars,h1.bars,{status:"BROKER_CONTRACT_VERIFIED",account_currency:"EUR",tick_size:spec.tickSize,tick_value_account:spec.tickValueAccount,volume_min:spec.volumeMin,volume_step:spec.volumeStep,spread_bps:10000*(tick.ask-tick.bid)/((tick.ask+tick.bid)/2)},now,.25,account.account.equity);
  if(plan)plans.push({symbol:s,plan});
- }catch{}}
- plans.sort((a,b)=>b.plan.score-a.plan.score);if(!plans.length)return {...report,status:"NO_VERIFIED_STRUCTURE_SETUP"};
+ }catch{diagnostics.push({symbol:s,status:"HISTORY_OR_SPEC_UNAVAILABLE"});}}
+ plans.sort((a,b)=>b.plan.score-a.plan.score);if(!plans.length)return {...report,status:"NO_VERIFIED_STRUCTURE_SETUP",history:diagnostics};
  // Review build is intentionally dry-run only. No owner approval or deployment implied.
  return execute({sql,read,token,approval:a,signal:plans[0],probe:s=>streamProbeV2(token,a.provider_id,[s],{budgetMs:8000}),dryRun:true});
 }

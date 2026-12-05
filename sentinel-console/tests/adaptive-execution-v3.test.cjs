@@ -38,12 +38,12 @@ test("short complete history expands once",async()=>{
 test("incomplete coverage retries compact but never waives completeness",async()=>{
  const calls=[];const read={candles:async(id,s,tf,h)=>{calls.push(h);return batch(bars(120,tf),"partial")}};
  const x=await a.loadHistory(read,"demo","XAUUSD","M15",now);
- assert.equal(x.ok,false);assert.deepEqual(calls,[40,36]);
+ assert.equal(x.ok,false);assert.deepEqual(calls,[40,36,36]); // final read is M5 aggregation fallback
 });
 test("retry respects remaining budget",async()=>{
  let calls=0;const read={candles:async()=>{calls++;return batch([])}};
  const x=await a.loadHistory(read,"demo","XAUUSD","M15",now,{clock:()=>0,deadline:0});
- assert.equal(x.ok,false);assert.equal(calls,1);
+ assert.equal(x.ok,false);assert.equal(calls,0); // deadline exhausted before the first network request
 });
 test("baseline and source signals independently evaluated, never executable",()=>{
  const modes=[];const core={decide:(s,m,h,t,mode)=>{modes.push(mode);return mode==="baseline"?{family:"trend_pullback",side:1,bar_time:now-900000}:null}};

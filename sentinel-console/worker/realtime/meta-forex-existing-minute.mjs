@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import {recoverWindow,persistWindow,expectedWeekend} from "./phase-a-history.mjs";
 const MIN=60000, NAME="sentinel-learning-minute", clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const priority=["XAUUSD"], rotating=["EURUSD","GBPUSD","AUDUSD","USDCAD","USDCHF","USDJPY","EURGBP","XAGUSD","NAS100","US500","US30","GER40"];
 const iso=t=>new Date(t).toISOString();
@@ -145,7 +146,19 @@ async function run(slot){
     return {symbol,status:"M1_READY",contract,closed_bars:bars.length,new_bars:r.observations.length,samples:r.model.n,latest_bar:iso(bars.at(-1).time),age_ms:slot-bars.at(-1).time-MIN,prospective,parity:parity_status};
    }catch(e){return {symbol,status:e?.message==="RATE_LIMITED"?"RATE_LIMITED":"READ_OR_STORAGE_FAILED"}}
   }));
-  report={status:results.some(x=>x.status==="M1_READY")?"LEARNING_ACTIVE":"DATA_BLOCKED",rows:results,catalog_size:catalog.length,forex_catalog:listed,server:"MetaQuotes-Demo",execution_enabled:false,orders_sent:0};
+  // One independent M5 maintenance window per five-minute cycle; no trading writes.
+  let maintenance=null;
+  if(Math.floor(slot/MIN)%5===0&&!expectedWeekend(slot)){
+   const universe=[...priority,...rotating].filter(s=>catalog.filter(n=>n===s).length===1);
+   const symbol=universe[Math.floor(slot/(5*MIN))%Math.max(1,universe.length)];
+   if(symbol)try{
+    const read={barsRange:(s,tf,from,to)=>broker(token,"/v1/accounts/"+id+"/candles",{symbol:s,timeframe:tf,from:iso(from),to:iso(to)})};
+    const r=await recoverWindow(read,symbol,"M5",slot,{deadline:Math.min(slot+40000,Date.now()+18000)});
+    maintenance={symbol,status:r.reason,attempts:r.attempts};
+    if(r.ok)maintenance.cache=await persistWindow(sql,symbol,"M5",r,Date.now());
+   }catch{maintenance={symbol,status:"HISTORY_MAINTENANCE_UNAVAILABLE"};}
+  }
+  report={status:results.some(x=>x.status==="M1_READY")?"LEARNING_ACTIVE":expectedWeekend(slot)||"DATA_BLOCKED",rows:results,maintenance,catalog_size:catalog.length,forex_catalog:listed,server:"MetaQuotes-Demo",execution_enabled:false,orders_sent:0};
  }catch(e){report.reason=/^[A-Z_]{1,60}$/.test(e?.message)?e.message:"RESEARCH_FAILED";}
  await sql("UPDATE sentinel_stream.meta_m1_cycles SET status=$2,payload=$3::jsonb,finished_at=now() WHERE slot=$1",[slotIso,report.status,JSON.stringify(report)]);
  // Limit storage without touching other services' data.
