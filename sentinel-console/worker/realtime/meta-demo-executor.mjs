@@ -1,6 +1,7 @@
 // New, independent service. No shared research-worker permissions, no secrets in source.
 import crypto from "node:crypto";
 import {execute,reconcileCycle} from "./order-gateway.mjs";
+import {inspectCutover} from "./phase-a-flat-audit.mjs";
 import {normalize,setup} from "./meta-structure-paper.mjs";
 import {recoverWindow,expectedWeekend} from "./phase-a-history.mjs";
 import {SYMBOLS,approved,identity,tickOK,contractOK,requestFor,ownedPosition,management,hash,actionConfirmed} from "./meta-demo-execution-core.mjs";
@@ -31,9 +32,15 @@ function brokerBars(raw,tf,now){
 const approvalQ="SELECT a.provider_id,a.expected_server,a.expected_last4,a.risk_pct,a.approved,a.expires_at,a.scope FROM sentinel_stream.meta_demo_execution_approval a JOIN sentinel_stream.meta_account_binding b ON b.id=a.binding_id AND b.provider_id=a.provider_id AND b.server=a.expected_server WHERE b.id=1 AND b.server='MetaQuotes-Demo'";
 async function run(c,slot){
  const sql=(q,p)=>db(c,q,p),report={status:"BLOCKED",orders_sent:0,scope:"METAQUOTES_DEMO_ONLY"};
- const [a]=await sql(approvalQ);if(!approved(a,Date.now()))return {...report,status:"ACCOUNT_APPROVAL_NOT_VALID_AT_025"};
+ const [a]=await sql(approvalQ);if(!a||a.expected_server!=="MetaQuotes-Demo")return {...report,status:"PINNED_DEMO_REQUIRED"};
  const keys=await sql("SELECT cipher_value FROM sentinel_demo_exec.provider_config LIMIT 1");if(keys.length!==1)return {...report,status:"TICKERALL_KEY_UNAVAILABLE"};
- const token=decrypt(keys[0].cipher_value,c.key),read=api(token,a.provider_id),[roster,account,orders,history]=await Promise.all([read.roster(),read.account(),read.orders(),read.history()]);
+ const token=decrypt(keys[0].cipher_value,c.key),read=api(token,a.provider_id);
+ const audit=await inspectCutover(sql,a,read),{roster,account,orders,history}=audit;
+ report.cutover_audit=audit.report;
+ // This review build reports read-only evidence even for an expired/excessive account approval.
+ // No order or strategy approval is created by the audit.
+ if(!audit.report.flat)return {...report,status:audit.report.status};
+ if(!approved(a,Date.now()))return {...report,status:"ACCOUNT_APPROVAL_NOT_VALID_AT_025"};
  if(!identity(a,roster,account,Date.now()))return {...report,status:"DEMO_IDENTITY_UNVERIFIED"};
  const pending=Array.isArray(orders)?orders:orders?.orders,closed=Array.isArray(history)?history:history?.trades;
  const book=await reconcileCycle({sql,id:a.provider_id,positions:account.positions,pending,closed});

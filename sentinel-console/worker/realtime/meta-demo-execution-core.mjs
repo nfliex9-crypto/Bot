@@ -4,12 +4,14 @@ export const SYMBOLS=Object.freeze(["XAUUSD","XAGUSD","EURUSD","GBPUSD","AUDUSD"
 const n=x=>typeof x==="number"&&Number.isFinite(x)?x:NaN;
 export const hash=(...x)=>crypto.createHash("sha256").update(x.join("|")).digest("hex");
 export function approved(a,now){return a?.approved===true&&a.expected_server==="MetaQuotes-Demo"&&a.scope==="DEMO_TRIAL_ONLY"&&typeof a.provider_id==="string"&&/^[A-Za-z0-9_-]{3,128}$/.test(a.provider_id)&&/^\d{4}$/.test(a.expected_last4)&&Number(a.risk_pct)>0&&Number(a.risk_pct)<=0.25&&Date.parse(a.expires_at)>now+30000;}
-export function identity(a,roster,detail,now){
- if(!approved(a,now))return false;
+// Read-only identity is deliberately separate from order authorization.
+export function verifiedDemoIdentity(a,roster,detail){
+ if(a?.expected_server!=="MetaQuotes-Demo"||typeof a.provider_id!=="string"||!/^[A-Za-z0-9_-]{3,128}$/.test(a.provider_id)||!/^[0-9]{4}$/.test(a.expected_last4))return false;
  const matches=(Array.isArray(roster)?roster:roster?.accounts||[]).filter(x=>x.id===a.provider_id);
  const r=matches[0];
  return matches.length===1&&r.broker==="mt5"&&r.isDemo===true&&r.hot===true&&r.readOnly===false&&r.server===a.expected_server&&String(r.accountNumber).endsWith(a.expected_last4)&&detail?.id===r.id&&detail.broker==="mt5"&&detail.isDemo===true&&detail.status==="online"&&detail.readOnly===false&&detail.server===a.expected_server&&String(detail.accountNumber).endsWith(a.expected_last4)&&detail.account?.accountType==="demo"&&detail.account.currency==="EUR"&&n(detail.account.equity)>0&&Array.isArray(detail.positions);
 }
+export function identity(a,roster,detail,now){return approved(a,now)&&verifiedDemoIdentity(a,roster,detail);}
 export function tickOK(t,s,now){return t?.symbol===s&&t.broker_clock_verified===true&&Number.isSafeInteger(t.source_at)&&now>=t.source_at&&now-t.source_at<=10000&&n(t.bid)>0&&n(t.ask)>t.bid;}
 export function contractOK(s,symbol){return s?.specSource==="broker"&&(s.name===undefined||s.name===symbol)&&s.tickValueCurrency?.source==="wire"&&s.tickValueCurrency?.code==="EUR"&&[s.tickSize,s.tickValueAccount,s.point,s.volumeMin,s.volumeStep,s.volumeMax].every(x=>n(x)>0)&&s.volumeMax>=s.volumeMin&&Number.isInteger(s.stopLevel)&&s.stopLevel>=0&&Number.isInteger(s.freezeLevel)&&s.freezeLevel>=0&&Number.isInteger(s.digits)&&s.digits>=0&&s.digits<=10;}
 export function requestFor(plan,symbol,tick,spec,equity,riskPct,now){

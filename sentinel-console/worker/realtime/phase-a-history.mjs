@@ -11,12 +11,14 @@ export function expectedWeekend(now){const d=new Date(now);return d.getUTCDay()=
 export function inspectPage(payload,tf,from,end,asOf){
  const cfg=CONFIG[tf],fail=reason=>({ok:false,reason,bars:[]});
  if(!cfg||!Number.isSafeInteger(from)||!Number.isSafeInteger(end)||!Number.isSafeInteger(asOf)||from%cfg.period||end%cfg.period||from>=end||end>asOf)return fail("INVALID_RANGE");
- if(payload?.coverage!=="complete"||payload.truncated!==false)return fail("HISTORY_NOT_COMPLETE");
- if(typeof payload.timeBasis!=="string"||payload.timeBasis.toLowerCase()!=="utc")return fail("TIME_BASIS_UNVERIFIED");
+ if(payload?.coverage!=="complete"||(payload.truncated!==undefined&&payload.truncated!==false))return fail("HISTORY_NOT_COMPLETE");
+ if(payload.timeBasis!==undefined&&(typeof payload.timeBasis!=="string"||payload.timeBasis.toLowerCase()!=="utc"))return fail("TIME_BASIS_UNVERIFIED");
  if(!Array.isArray(payload.candles)||payload.candles.length>(end-from)/cfg.period)return fail("INVALID_PAGE_LENGTH");
  const bars=[];let previous=-Infinity;
  for(const x of payload.candles){
-  const t=timestamp(x?.timestamp??x?.time),[o,h,l,c]=[x?.open,x?.high,x?.low,x?.close].map(number);
+  const rawTime=x?.timestamp??x?.time;
+  if(typeof rawTime!=="number"&&!(typeof rawTime==="string"&&/(?:Z|[+-]00:00)$/i.test(rawTime)))return fail("TIME_BASIS_UNVERIFIED");
+  const t=timestamp(rawTime),[o,h,l,c]=[x?.open,x?.high,x?.low,x?.close].map(number);
   if(!Number.isSafeInteger(t)||t%cfg.period||t<from||t+cfg.period>end||t<=previous||![o,h,l,c].every(Number.isFinite)||l<=0||h<Math.max(o,c)||l>Math.min(o,c))return fail("INVALID_OR_NONMONOTONIC_BARS");
   previous=t;bars.push({t,o,h,l,c});
  }
