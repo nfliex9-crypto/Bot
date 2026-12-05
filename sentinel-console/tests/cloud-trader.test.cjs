@@ -49,7 +49,7 @@ test("demo orders require exact account plus triple local authorization",()=>{
  assert.equal(c.demoExecutionAllowed({...env,SENTINEL_CLOUD_MODE:"research"},demo),false);
  assert.equal(c.demoExecutionAllowed({...env,SENTINEL_CLOUD_UNVERIFIED_TRIAL:""},demo),false);
 });
-test("provider blocks cloud trading by default, allowlists methods and sends deterministic idempotency header when armed",async()=>{
+test("legacy provider is read-only even when passed the former allowWrites option",async()=>{
  const seen=[];
  const fake=async(url,opt)=>{seen.push({url,opt});return {ok:true,json:async()=>({status:"open",ticket:123})}};
  const p=provider("fake_test_token_1234567890",{fetcher:fake,allowWrites:true});

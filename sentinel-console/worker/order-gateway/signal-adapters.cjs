@@ -10,8 +10,8 @@ function fromCloud(s,sp){
 }
 // V12 plans are proposals, not orders. No multi-leg execution or management shortcut.
 function fromBrainV12(p){
- if(!p||!["BUY","SELL"].includes(p.side)||!finite(p.stopLoss??p.sl)||!finite(p.tp2??p.takeProfit))return null;
- return {strategy_id:p.strategyId,symbol:p.symbol,side:p.side==="BUY"?1:-1,bar_time:iso(p.bar_time),period_ms:period(p.timeframe||"M15"),stop:p.stopLoss??p.sl,target:p.tp2??p.takeProfit};
+ if(!p||p.entryType!=="market"||!["BUY","SELL"].includes(p.side)||!Array.isArray(p.legs)||p.legs.length!==1||p.legs[0].fraction!==1||!finite(p.stop??p.stopLoss??p.sl)||!finite(p.legs[0].takeProfit))return null;
+ return {strategy_id:p.strategyId,symbol:p.symbol,side:p.side==="BUY"?1:-1,bar_time:iso(p.bar_time),period_ms:period(p.timeframe||"M15"),stop:p.stop??p.stopLoss??p.sl,target:p.legs[0].takeProfit};
 }
 function fromMeta(symbol,p){return p&&{strategy_id:p.strategy,symbol,side:p.side,bar_time:iso(p.signal),period_ms:300000,stop:p.stop,target:p.target};}
 async function proposeBrainV12({sql,accountId,plan}){const p=fromBrainV12(plan);return p?G.recordProposal(sql,accountId,p,"BRAIN_V12"):false;}

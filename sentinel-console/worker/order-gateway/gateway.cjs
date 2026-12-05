@@ -61,7 +61,16 @@ async function recordProposal(sql,accountId,s,source){
  if(!ACCOUNT.test(accountId)||!["CLOUD","BRAIN_V12","META"].includes(source)||!validSignal(s,Date.now()))return false;
  await sql("INSERT INTO sentinel_gateway.proposal(account_id,strategy_id,symbol,signal_hash,bar_time,side,plan,source) VALUES($1,$2,$3,$4,$5,$6,$7::jsonb,$8) ON CONFLICT DO NOTHING",[accountId,s.strategy_id,s.symbol,signalHash(s),s.bar_time,s.side,JSON.stringify(s),source]);return true;
 }
-async function execute({sql,read,quote,token,accountId,signal,fetcher=fetch,clock=Date.now,dryRun=true,env=process.env}){
+async function execute(options){
+ const {sql,accountId,signal}=options;
+ if(!ACCOUNT.test(accountId)||!validSignal(signal,(options.clock||Date.now)()))return {status:"NOT_SENT",reason:"INVALID_SIGNAL",orders_sent:0};
+ const owner=crypto.randomUUID();
+ const lease=await sql("INSERT INTO sentinel_gateway.execution_lease(account_id,owner,expires_at) SELECT $1,$2,now()+interval '2 minutes' WHERE EXISTS(SELECT 1 FROM sentinel_gateway.account_policy WHERE account_id=$1) ON CONFLICT(account_id) DO UPDATE SET owner=EXCLUDED.owner,expires_at=EXCLUDED.expires_at WHERE sentinel_gateway.execution_lease.expires_at<now() RETURNING owner",[accountId,owner]);
+ if(lease.length!==1){await sql("INSERT INTO sentinel_gateway.decision(account_id,signal_hash,reason,status) VALUES($1,$2,'ACCOUNT_POLICY_OR_LEASE_BLOCKED','NOT_SENT')",[accountId,signalHash(signal)]);return {status:"NOT_SENT",reason:"ACCOUNT_POLICY_OR_LEASE_BLOCKED",orders_sent:0};}
+ try{return await executeOnce(options);}
+ finally{await sql("UPDATE sentinel_gateway.execution_lease SET expires_at=now() WHERE account_id=$1 AND owner=$2",[accountId,owner]).catch(()=>{});}
+}
+async function executeOnce({sql,read,quote,token,accountId,signal,fetcher=fetch,clock=Date.now,dryRun=true,env=process.env}){
  const log=async reason=>{await sql("INSERT INTO sentinel_gateway.decision(account_id,signal_hash,reason,status) VALUES($1,$2,$3,'NOT_SENT')",[accountId,key,reason]);return {status:"NOT_SENT",reason,orders_sent:0};};
  let key=null;
  if(!ACCOUNT.test(accountId)||!validSignal(signal,clock()))return {status:"NOT_SENT",reason:"INVALID_SIGNAL",orders_sent:0};

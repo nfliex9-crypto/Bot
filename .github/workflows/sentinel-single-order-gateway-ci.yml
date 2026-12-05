@@ -1,0 +1,40 @@
+name: Isolated DEMO gateway SQL and full suite
+on:
+  push:
+    branches: [sentinel-demo-gateway-20261205]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  focused:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    defaults:
+      run:
+        working-directory: sentinel-console
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: node --check worker/order-gateway/gateway.cjs && node --check worker/cloud-trader/runner.js && node --check worker/cloud-trader/provider.js && node --check worker/realtime/meta-demo-executor.mjs
+      - run: node --test --test-concurrency=1 tests/single-order-gateway-pg.test.mjs tests/meta-demo-executor.test.mjs tests/cloud-trader.test.cjs
+  full:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: sentinel-console
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npx playwright install chromium
+      - run: npm test

@@ -17,6 +17,7 @@
     "test": "node --test --test-concurrency=2 tests/*.test.cjs tests/*.test.mjs"
   },
   "devDependencies": {
-    "playwright": "1.58.2"
+    "playwright": "1.58.2",
+    "@electric-sql/pglite": "0.6.1"
   }
 }

@@ -64,7 +64,7 @@ function preflight({signal,quote,spec,equity,accountCurrency=null,riskPct=.25,ma
  const bid=finite(quote?.bid),ask=finite(quote?.ask),point=finite(spec?.point),tickSize=finite(spec?.tickSize),value=finite(spec?.tickValueAccount),digits=spec?.digits;
  if(bid===null||ask===null||bid<=0||ask<=bid)return {ok:false,reason:"QUOTE_UNAVAILABLE"};
  if(!Number.isInteger(digits)||digits<0||digits>10||point===null||point<=0||tickSize===null||tickSize<=0||value===null||value<=0||spec?.specSource!=="broker"||!['wire','override'].includes(spec.tickValueCurrency?.source)||spec.tickValueCurrency?.code===undefined)return {ok:false,reason:"NATIVE_ACCOUNT_TICK_VALUE_UNVERIFIED"};
- if(finite(equity)===null||equity<=0||riskPct<=0||riskPct>.5)return {ok:false,reason:"EQUITY_OR_RISK_UNAVAILABLE"};
+ if(finite(equity)===null||equity<=0||riskPct<=0||riskPct>.25)return {ok:false,reason:"EQUITY_OR_RISK_UNAVAILABLE"};
  if(accountCurrency!==null){
   const verified=verifyContract(spec,accountCurrency);
   if(!verified.ok)return verified;

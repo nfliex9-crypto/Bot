@@ -36,6 +36,9 @@ CREATE TABLE IF NOT EXISTS sentinel_gateway.day_equity(
  PRIMARY KEY(account_id,utc_day),
  CHECK(observed_at>=(utc_day::timestamp AT TIME ZONE 'UTC') AND observed_at<(utc_day::timestamp AT TIME ZONE 'UTC')+interval '1 minute')
 );
+CREATE TABLE IF NOT EXISTS sentinel_gateway.execution_lease(
+ account_id text PRIMARY KEY REFERENCES sentinel_gateway.account_policy(account_id), owner text NOT NULL, expires_at timestamptz NOT NULL
+);
 CREATE TABLE IF NOT EXISTS sentinel_gateway.reconciliation(
  account_id text PRIMARY KEY REFERENCES sentinel_gateway.account_policy(account_id),
  observed_at timestamptz NOT NULL,blocked boolean NOT NULL,detail jsonb NOT NULL
@@ -132,7 +135,7 @@ DO $$ BEGIN
  IF EXISTS(SELECT 1 FROM pg_roles WHERE rolname='sentinel_demo_executor') THEN
   GRANT USAGE ON SCHEMA sentinel_gateway TO sentinel_demo_executor;
   GRANT SELECT ON sentinel_gateway.account_policy,sentinel_gateway.strategy_approval,sentinel_gateway.symbol_policy,sentinel_gateway.day_equity,sentinel_gateway.proposal TO sentinel_demo_executor;
-  GRANT SELECT,INSERT,UPDATE ON sentinel_gateway.intent,sentinel_gateway.reconciliation TO sentinel_demo_executor;
+  GRANT SELECT,INSERT,UPDATE ON sentinel_gateway.intent,sentinel_gateway.reconciliation,sentinel_gateway.execution_lease TO sentinel_demo_executor;
   GRANT INSERT ON sentinel_gateway.decision TO sentinel_demo_executor;
   GRANT USAGE,SELECT ON ALL SEQUENCES IN SCHEMA sentinel_gateway TO sentinel_demo_executor;
   GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA sentinel_gateway TO sentinel_demo_executor;
