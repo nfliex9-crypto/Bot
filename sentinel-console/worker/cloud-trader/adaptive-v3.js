@@ -4,7 +4,7 @@
  * Candle request sizes are HOURS, not numbers of bars. */
 const {aggregateClosed}=require("./data-resilience.js");
 const CONFIG=Object.freeze({
- M1:Object.freeze({period:60000,min:110,maxAge:120000,base:4,expand:8,compact:3}),
+ M1:Object.freeze({period:60000,min:110,maxAge:120000,base:12,expand:24,compact:12}),
  M5:Object.freeze({period:300000,min:110,maxAge:600000,base:16,expand:36,compact:12}),
  M15:Object.freeze({period:900000,min:110,maxAge:16*60000,base:40,expand:72,compact:36}),
  H1:Object.freeze({period:3600000,min:90,maxAge:4*3600000,base:100,expand:168,compact:96})
@@ -44,7 +44,7 @@ function inspectBatch(payload,tf,now){
   const window=bars.slice(-cfg.min);
   meta.gaps=window.slice(1).filter((b,i)=>b.time-window[i].time!==cfg.period).length;
  }
- if(meta.coverage!=="complete"||meta.truncated)return fail("HISTORY_NOT_COMPLETE");
+ if(meta.truncated||meta.coverage!=="complete")return fail("HISTORY_NOT_COMPLETE");
  if(bars.length<cfg.min)return fail("INSUFFICIENT_CLOSED_BARS");
  if(meta.last_closed_age_ms>cfg.maxAge)return fail("STALE_CLOSED_BARS");
  return {ok:true,reason:"HISTORY_READY",meta,bars};

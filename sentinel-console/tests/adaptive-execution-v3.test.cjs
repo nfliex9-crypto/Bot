@@ -82,3 +82,11 @@ test("gap and unavailable exit never fabricated",()=>{
 test("closed R drawdown measured",()=>{
  assert.equal(r.summary([{grossR:2},{grossR:-1},{grossR:-2}],"grossR").max_closed_r_drawdown,3);
 });
+
+test("M1 recovery requests obey real provider minimum hours",async()=>{
+ const {provider}=require("../worker/cloud-trader/provider.js");const calls=[];
+ const read=provider("fixture-only-token",{fetcher:async(url,opt)=>{calls.push(Number(new URL(url).searchParams.get("hours")));return {ok:true,json:async()=>batch(bars(120,"M1"))};}});
+ const x=await a.loadHistory(read,"fixture-demo","EURUSD","M1",now);
+ assert.equal(x.ok,true);assert.deepEqual(calls,[12]);
+ assert.ok(a.CONFIG.M1.compact>=12&&a.CONFIG.M1.expand>=12);
+});
