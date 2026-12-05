@@ -72,7 +72,7 @@ CREATE TABLE IF NOT EXISTS sentinel_gateway.proposal(
 );
 CREATE OR REPLACE FUNCTION sentinel_gateway.entry_reason(
  p_account text,p_strategy text,p_symbol text,p_equity numeric,p_risk numeric,p_risk_eur numeric,p_spread numeric,p_exclude text DEFAULT NULL
-) RETURNS text LANGUAGE plpgsql SET search_path=pg_catalog,sentinel_gateway AS $$
+) RETURNS text LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,sentinel_gateway AS $$
 DECLARE pol sentinel_gateway.account_policy%ROWTYPE; apr sentinel_gateway.strategy_approval%ROWTYPE;
  d date:=(clock_timestamp() AT TIME ZONE 'UTC')::date; baseline numeric; realized numeric; cap numeric;
 BEGIN
@@ -94,12 +94,13 @@ BEGIN
 END $$;
 CREATE OR REPLACE FUNCTION sentinel_gateway.reserve(
  p_account text,p_hash text,p_strategy text,p_symbol text,p_bar timestamptz,p_side smallint,p_comment text,
- p_equity numeric,p_risk numeric,p_risk_eur numeric,p_spread numeric,p_request jsonb
-) RETURNS text LANGUAGE plpgsql SET search_path=pg_catalog,sentinel_gateway AS $$
+ p_equity numeric,p_risk numeric,p_risk_eur numeric,p_spread numeric,p_request jsonb,p_owner text
+) RETURNS text LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,sentinel_gateway AS $$
 DECLARE reason text;
 BEGIN
  PERFORM pg_advisory_xact_lock(hashtextextended(p_account,0));
- IF EXISTS(SELECT 1 FROM sentinel_gateway.intent WHERE account_id=p_account AND signal_hash=p_hash) THEN reason:='DUPLICATE_SIGNAL';
+ IF NOT EXISTS(SELECT 1 FROM sentinel_gateway.execution_lease WHERE account_id=p_account AND owner=p_owner AND expires_at>clock_timestamp()+interval '20 seconds') THEN reason:='LEASE_EXPIRED';
+ ELSIF EXISTS(SELECT 1 FROM sentinel_gateway.intent WHERE account_id=p_account AND signal_hash=p_hash) THEN reason:='DUPLICATE_SIGNAL';
  ELSE reason:=sentinel_gateway.entry_reason(p_account,p_strategy,p_symbol,p_equity,p_risk,p_risk_eur,p_spread); END IF;
  IF reason='OK' THEN
   INSERT INTO sentinel_gateway.intent(account_id,signal_hash,strategy_id,symbol,bar_time,side,comment,status,equity,risk_pct,risk_eur,spread_bps,request)
@@ -110,14 +111,15 @@ BEGIN
  RETURN reason;
 END $$;
 CREATE OR REPLACE FUNCTION sentinel_gateway.arm(
- p_account text,p_hash text,p_equity numeric,p_risk_eur numeric,p_spread numeric
-) RETURNS text LANGUAGE plpgsql SET search_path=pg_catalog,sentinel_gateway AS $$
+ p_account text,p_hash text,p_equity numeric,p_risk_eur numeric,p_spread numeric,p_owner text
+) RETURNS text LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,sentinel_gateway AS $$
 DECLARE i sentinel_gateway.intent%ROWTYPE; reason text;
 BEGIN
  PERFORM pg_advisory_xact_lock(hashtextextended(p_account,0));
  SELECT * INTO i FROM sentinel_gateway.intent WHERE account_id=p_account AND signal_hash=p_hash FOR UPDATE;
  IF NOT FOUND OR i.status<>'RESERVED' THEN RETURN 'NOT_RESERVED'; END IF;
- reason:=sentinel_gateway.entry_reason(p_account,i.strategy_id,i.symbol,p_equity,i.risk_pct,p_risk_eur,p_spread,p_hash);
+ IF NOT EXISTS(SELECT 1 FROM sentinel_gateway.execution_lease WHERE account_id=p_account AND owner=p_owner AND expires_at>clock_timestamp()+interval '20 seconds') THEN reason:='LEASE_EXPIRED';
+ ELSE reason:=sentinel_gateway.entry_reason(p_account,i.strategy_id,i.symbol,p_equity,i.risk_pct,p_risk_eur,p_spread,p_hash); END IF;
  IF reason='OK' THEN
   UPDATE sentinel_gateway.intent SET status='SUBMITTING',equity=p_equity,risk_eur=p_risk_eur,spread_bps=p_spread,updated_at=clock_timestamp() WHERE account_id=p_account AND signal_hash=p_hash;
  ELSE
@@ -140,6 +142,6 @@ DO $$ BEGIN
   GRANT USAGE,SELECT ON ALL SEQUENCES IN SCHEMA sentinel_gateway TO sentinel_demo_executor;
   GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA sentinel_gateway TO sentinel_demo_executor;
   -- The existing legacy journal is consulted only for unresolved-order checks.
-  GRANT SELECT ON public.sentinel_cloud_trader_intents TO sentinel_demo_executor;
+  IF to_regclass('public.sentinel_cloud_trader_intents') IS NOT NULL THEN GRANT SELECT ON public.sentinel_cloud_trader_intents TO sentinel_demo_executor; END IF;
  END IF;
 END $$;

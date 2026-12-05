@@ -65,12 +65,12 @@ async function execute(options){
  const {sql,accountId,signal}=options;
  if(!ACCOUNT.test(accountId)||!validSignal(signal,(options.clock||Date.now)()))return {status:"NOT_SENT",reason:"INVALID_SIGNAL",orders_sent:0};
  const owner=crypto.randomUUID();
- const lease=await sql("INSERT INTO sentinel_gateway.execution_lease(account_id,owner,expires_at) SELECT $1,$2,now()+interval '2 minutes' WHERE EXISTS(SELECT 1 FROM sentinel_gateway.account_policy WHERE account_id=$1) ON CONFLICT(account_id) DO UPDATE SET owner=EXCLUDED.owner,expires_at=EXCLUDED.expires_at WHERE sentinel_gateway.execution_lease.expires_at<now() RETURNING owner",[accountId,owner]);
+ const lease=await sql("INSERT INTO sentinel_gateway.execution_lease(account_id,owner,expires_at) SELECT $1,$2,now()+interval '2 minutes' WHERE EXISTS(SELECT 1 FROM sentinel_gateway.account_policy WHERE account_id=$1) ON CONFLICT(account_id) DO UPDATE SET owner=EXCLUDED.owner,expires_at=EXCLUDED.expires_at WHERE sentinel_gateway.execution_lease.expires_at<=clock_timestamp() RETURNING owner",[accountId,owner]);
  if(lease.length!==1){await sql("INSERT INTO sentinel_gateway.decision(account_id,signal_hash,reason,status) VALUES($1,$2,'ACCOUNT_POLICY_OR_LEASE_BLOCKED','NOT_SENT')",[accountId,signalHash(signal)]);return {status:"NOT_SENT",reason:"ACCOUNT_POLICY_OR_LEASE_BLOCKED",orders_sent:0};}
- try{return await executeOnce(options);}
- finally{await sql("UPDATE sentinel_gateway.execution_lease SET expires_at=now() WHERE account_id=$1 AND owner=$2",[accountId,owner]).catch(()=>{});}
+ try{return await executeOnce({...options,leaseOwner:owner});}
+ finally{await sql("UPDATE sentinel_gateway.execution_lease SET expires_at=clock_timestamp()-interval '1 second' WHERE account_id=$1 AND owner=$2",[accountId,owner]).catch(()=>{});}
 }
-async function executeOnce({sql,read,quote,token,accountId,signal,fetcher=fetch,clock=Date.now,dryRun=true,env=process.env}){
+async function executeOnce({sql,read,quote,token,accountId,signal,fetcher=fetch,clock=Date.now,dryRun=true,env=process.env,leaseOwner}){
  const log=async reason=>{await sql("INSERT INTO sentinel_gateway.decision(account_id,signal_hash,reason,status) VALUES($1,$2,$3,'NOT_SENT')",[accountId,key,reason]);return {status:"NOT_SENT",reason,orders_sent:0};};
  let key=null;
  if(!ACCOUNT.test(accountId)||!validSignal(signal,clock()))return {status:"NOT_SENT",reason:"INVALID_SIGNAL",orders_sent:0};
@@ -98,7 +98,7 @@ async function executeOnce({sql,read,quote,token,accountId,signal,fetcher=fetch,
  if(dryRun){const [x]=await sql("SELECT sentinel_gateway.entry_reason($1,$2,$3,$4,$5,$6,$7) AS reason",[accountId,signal.strategy_id,signal.symbol,first.equity,first.riskPct,first.riskEur,first.spread]);return log(x?.reason==="OK"?"DRY_RUN_WOULD_RESERVE":x?.reason||"DRY_RUN_GATE_UNAVAILABLE");}
  if(typeof token!=="string"||token.length<12)return log("TOKEN_UNAVAILABLE");
  const comment="SG-"+key.slice(0,24),req={...first.request,comment};
- const [r]=await sql("SELECT sentinel_gateway.reserve($1,$2,$3,$4,$5,$6::smallint,$7,$8,$9,$10,$11,$12::jsonb) AS reason",[accountId,key,signal.strategy_id,signal.symbol,signal.bar_time,signal.side,comment,first.equity,first.riskPct,first.riskEur,first.spread,JSON.stringify(req)]);
+ const [r]=await sql("SELECT sentinel_gateway.reserve($1,$2,$3,$4,$5,$6::smallint,$7,$8,$9,$10,$11,$12::jsonb,$13) AS reason",[accountId,key,signal.strategy_id,signal.symbol,signal.bar_time,signal.side,comment,first.equity,first.riskPct,first.riskEur,first.spread,JSON.stringify(req),leaseOwner]);
  if(r?.reason!=="OK")return {status:"NOT_SENT",reason:r?.reason||"RESERVE_FAILED",orders_sent:0};
  const cancel=async reason=>{await sql("UPDATE sentinel_gateway.intent SET status='NOT_SENT',updated_at=now() WHERE account_id=$1 AND signal_hash=$2 AND status IN('RESERVED','SUBMITTING')",[accountId,key]);return log(reason);};
  // Second broker read, without reconciling our own freshly RESERVED row as if it were already submitted.
@@ -112,7 +112,7 @@ async function executeOnce({sql,read,quote,token,accountId,signal,fetcher=fetch,
   if(!final.ok||req.volume>final.request.volume)return cancel(final.reason||"FINAL_RISK_CHANGED");
   final.riskEur=req.volume*final.perLot;final.equity=detail.account.equity;final.t=t;
  }catch{return cancel("FINAL_PREFLIGHT_UNAVAILABLE");}
- const [armed]=await sql("SELECT sentinel_gateway.arm($1,$2,$3,$4,$5) AS reason",[accountId,key,final.equity,final.riskEur,final.spread]);
+ const [armed]=await sql("SELECT sentinel_gateway.arm($1,$2,$3,$4,$5,$6) AS reason",[accountId,key,final.equity,final.riskEur,final.spread,leaseOwner]);
  if(armed?.reason!=="OK")return {status:"NOT_SENT",reason:armed?.reason||"ARM_FAILED",orders_sent:0};
  if(!tickOK(final.t,signal.symbol,clock()))return cancel("QUOTE_EXPIRED");
  // The SQL arm is the last DB fence; revocation before arm blocks. An HTTP side effect cannot be atomic with PostgreSQL.

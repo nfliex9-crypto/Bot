@@ -8,6 +8,7 @@ import adapters from "../worker/order-gateway/signal-adapters.cjs";
 const migration=fs.readFileSync(new URL("../migrations/2026-12-05-single-order-gateway.sql",import.meta.url),"utf8");
 async function fixture(t,{approval=true,equity=3000,positions=[],onSpec=null,timeout=false}={}){
  const db=new PGlite();t.after(()=>db.close());
+ await db.exec('CREATE ROLE sentinel_demo_executor NOLOGIN');
  await db.exec(migration);
  await db.exec("INSERT INTO sentinel_gateway.account_policy(account_id,server,expected_last4,enabled) VALUES('fixture-demo','MetaQuotes-Demo','1234',true); INSERT INTO sentinel_gateway.symbol_policy VALUES('fixture-demo','XAUUSD',10); INSERT INTO sentinel_gateway.day_equity SELECT 'fixture-demo',(now() AT TIME ZONE 'UTC')::date,3000,'VERIFIED_BROKER_DAY_OPEN',date_trunc('day',now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC';");
  if(approval)await db.exec("INSERT INTO sentinel_gateway.strategy_approval(account_id,strategy_id,symbol,approved_by,expires_at,risk_pct,protocol_ref,evidence_ref,shadow_trades,shadow_days) VALUES('fixture-demo','TEST_FIXTURE','XAUUSD','fixture-owner',now()+interval '1 day',0.25,'fixture-protocol','fixture-evidence',20,10)");
@@ -97,4 +98,13 @@ test("single Node broker order transport; no direct submit or order POST outside
  function scan(dir){for(const e of fs.readdirSync(dir,{withFileTypes:true})){const f=path.join(dir,e.name);if(e.isDirectory())scan(f);else if(/\.(?:mjs|cjs|js)$/.test(e.name)&&!f.endsWith("/worker/order-gateway/gateway.cjs")){const s=fs.readFileSync(f,"utf8");if(/\.submit\s*\(|\bsubmit\s*:\s*|(?:["']POST["'].{0,180}\/orders|\/orders.{0,180}["']POST["'])/s.test(s))bad.push(path.relative(root,f));}}}
  for(const d of ["worker","brain","lib","api"])scan(path.join(root,d));
  assert.deepEqual(bad,[]);
+});
+
+test("real PostgreSQL restricted executor can reserve and arm, cannot alter owner approvals",async t=>{
+ const x=await fixture(t);
+ await x.db.exec("SET ROLE sentinel_demo_executor");
+ try{
+  await assert.rejects(x.db.exec("UPDATE sentinel_gateway.strategy_approval SET risk_pct=0.1"));
+  const r=await x.run();assert.equal(r.status,"ACK_PENDING_RECONCILIATION");assert.equal(x.calls.length,1);
+ }finally{await x.db.exec("RESET ROLE");}
 });
