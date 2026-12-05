@@ -22,4 +22,5 @@ jobs:
           node-version: '24'
       - run: npm ci --ignore-scripts
       - run: node --test tests/cursor-smc.test.cjs tests/autonomy.test.cjs tests/broker-hypotheses.test.cjs
+      - run: npx playwright install --with-deps chromium
       - run: npm test

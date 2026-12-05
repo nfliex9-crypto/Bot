@@ -4,10 +4,11 @@ const fs=require("node:fs"),path=require("node:path"),vm=require("node:vm");
 const root=path.resolve(__dirname,"..");
 const get=file=>fs.readFileSync(path.join(root,file),"utf8");
 
-test("V3 landing page loads broker-grounded UI and protected live API",()=>{
-  const html=get("index.html"),app=get("app.js"),ui=get("live-ui.js"),api=get("api/live.js"),css=get("styles-v3.css");
+test("Legacy V3 renderer remains broker-grounded and protected; V4 is the legacy entry point",()=>{
+  const html=get("legacy.html"),app=get("app.js"),ui=get("live-ui.js"),api=get("api/live.js"),css=get("styles-v3.css");
   assert.match(html,/styles-v3\.css/);
-  assert.match(html,/live-ui\.js/);
+  assert.match(html,/live-ui-v4\.js/);
+  assert.doesNotMatch(html,/src="\/live-ui\.js/);
   assert.match(app,/page:"live",preview:false/);
   assert.match(app,/case"live":h=window\.SentinelLive/);
   assert.match(css,/lc-market-grid/);
@@ -58,7 +59,7 @@ test("read-only command view renders verified loss and escapes broker-supplied s
   assert.match(html,/43\.66/);
   assert.match(html,/trend_pullback/);
   assert.match(html,/XAUUSD/);
-  assert.match(html,/400|4088/);
+  assert.match(html,/<div class="lc-market-price" dir="ltr">4,088<\/div>/);
   assert.doesNotMatch(html,/<script>alert/);
   assert.match(html,/&lt;script&gt;/);
   assert.match(html,/آخر عينات Bid\/Ask الفعلية/);

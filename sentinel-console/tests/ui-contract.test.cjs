@@ -5,8 +5,12 @@ const fs=require("node:fs");
 const path=require("node:path");
 const root=path.resolve(__dirname,"..");
 const file=name=>fs.readFileSync(path.join(root,name),"utf8");
-test("production HTML uses the new MT5 onboarding and responsive theme",()=>{
- const html=file("index.html");
+test("legacy HTML retains MT5 onboarding and responsive theme; Nexus is the root",()=>{
+ const html=file("legacy.html"),nexus=file("index.html");
+ assert.match(nexus,/nexus\.js/);
+ assert.match(nexus,/nexus\.css/);
+ assert.match(nexus,/href="\/legacy\.html"/);
+ assert.match(nexus,/DEMO ONLY/);
  assert.match(html,/styles-v2\.css/);
  assert.match(html,/free-ui\.js/);
  assert.match(html,/ربط MT5/);
