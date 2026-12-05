@@ -81,13 +81,12 @@ async function execute({sql,read,quote,token,accountId,signal,fetcher=fetch,cloc
   const rec=await reconcile(sql,accountId,detail.positions,orders,history);
   if(rec.blocked||rec.owned)return {reason:"RECONCILIATION_OR_ACTIVE_POSITION"};
   const equity=detail.account.equity,riskPct=Math.min(Number(pol.risk_pct),Number(apr.risk_pct),0.25);
-  const x=buildOrder(signal,t,sp?.spec,tickEquity(equity),riskPct,Number(spol.max_spread_bps),clock());
+  const x=buildOrder(signal,t,sp?.spec,equity,riskPct,Number(spol.max_spread_bps),clock());
   return x.ok?{...x,equity,riskPct,t,spec:sp.spec}:{reason:x.reason};
  }
- function tickEquity(x){return x;}
  let first;try{first=await snapshot()}catch{return log("PREFLIGHT_UNAVAILABLE");}
  if(first.reason)return log(first.reason);
- if(dryRun)return log("DRY_RUN");
+ if(dryRun){const [x]=await sql("SELECT sentinel_gateway.entry_reason($1,$2,$3,$4,$5,$6,$7) AS reason",[accountId,signal.strategy_id,signal.symbol,first.equity,first.riskPct,first.riskEur,first.spread]);return log(x?.reason==="OK"?"DRY_RUN_WOULD_RESERVE":x?.reason||"DRY_RUN_GATE_UNAVAILABLE");}
  if(typeof token!=="string"||token.length<12)return log("TOKEN_UNAVAILABLE");
  const comment="SG-"+key.slice(0,24),req={...first.request,comment};
  const [r]=await sql("SELECT sentinel_gateway.reserve($1,$2,$3,$4,$5,$6::smallint,$7,$8,$9,$10,$11,$12::jsonb) AS reason",[accountId,key,signal.strategy_id,signal.symbol,signal.bar_time,signal.side,comment,first.equity,first.riskPct,first.riskEur,first.spread,JSON.stringify(req)]);

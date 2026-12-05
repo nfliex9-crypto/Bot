@@ -13,7 +13,8 @@
     "autonomy:once": "node worker/cron.js",
     "autonomy:loop": "node worker/runner.js",
     "cloud:once": "node worker/cloud-trader/cron.js",
-    "cloud:loop": "node worker/cloud-trader/service.js"
+    "cloud:loop": "node worker/cloud-trader/service.js",
+    "test": "node --test --test-concurrency=2 tests/*.test.cjs tests/*.test.mjs"
   },
   "devDependencies": {
     "playwright": "1.58.2"

@@ -3,7 +3,7 @@ import crypto from "node:crypto";
 export const SYMBOLS=Object.freeze(["XAUUSD","XAGUSD","EURUSD","GBPUSD","AUDUSD","EURGBP","USDCAD","USDCHF","USDJPY","US30","US500"]);
 const n=x=>typeof x==="number"&&Number.isFinite(x)?x:NaN;
 export const hash=(...x)=>crypto.createHash("sha256").update(x.join("|")).digest("hex");
-export function approved(a,now){return a?.approved===true&&a.expected_server==="MetaQuotes-Demo"&&a.scope==="DEMO_TRIAL_ONLY"&&typeof a.provider_id==="string"&&/^[A-Za-z0-9_-]{3,128}$/.test(a.provider_id)&&/^\d{4}$/.test(a.expected_last4)&&Number(a.risk_pct)>0&&Number(a.risk_pct)<=2&&Date.parse(a.expires_at)>now+30000;}
+export function approved(a,now){return a?.approved===true&&a.expected_server==="MetaQuotes-Demo"&&a.scope==="DEMO_TRIAL_ONLY"&&typeof a.provider_id==="string"&&/^[A-Za-z0-9_-]{3,128}$/.test(a.provider_id)&&/^\d{4}$/.test(a.expected_last4)&&Number(a.risk_pct)>0&&Number(a.risk_pct)<=0.25&&Date.parse(a.expires_at)>now+30000;}
 export function identity(a,roster,detail,now){
  if(!approved(a,now))return false;
  const matches=(Array.isArray(roster)?roster:roster?.accounts||[]).filter(x=>x.id===a.provider_id);
@@ -14,7 +14,7 @@ export function tickOK(t,s,now){return t?.symbol===s&&t.broker_clock_verified===
 export function contractOK(s,symbol){return s?.specSource==="broker"&&(s.name===undefined||s.name===symbol)&&s.tickValueCurrency?.source==="wire"&&s.tickValueCurrency?.code==="EUR"&&[s.tickSize,s.tickValueAccount,s.point,s.volumeMin,s.volumeStep,s.volumeMax].every(x=>n(x)>0)&&s.volumeMax>=s.volumeMin&&Number.isInteger(s.stopLevel)&&s.stopLevel>=0&&Number.isInteger(s.freezeLevel)&&s.freezeLevel>=0&&Number.isInteger(s.digits)&&s.digits>=0&&s.digits<=10;}
 export function requestFor(plan,symbol,tick,spec,equity,riskPct,now){
  const fail=reason=>({ok:false,reason});
- if(!SYMBOLS.includes(symbol)||!plan||![-1,1].includes(plan.side)||!tickOK(tick,symbol,now)||!contractOK(spec,symbol)||!(n(equity)>0)||!(Number(riskPct)>0&&Number(riskPct)<=2))return fail("UNVERIFIED_INPUT");
+ if(!SYMBOLS.includes(symbol)||!plan||![-1,1].includes(plan.side)||!tickOK(tick,symbol,now)||!contractOK(spec,symbol)||!(n(equity)>0)||!(Number(riskPct)>0&&Number(riskPct)<=0.25))return fail("UNVERIFIED_INPUT");
  const bar=Date.parse(plan.signal);if(!Number.isFinite(bar)||now<bar+300000||now-bar-300000>=300000)return fail("SIGNAL_EXPIRED");
  if(!(n(plan.atr)>0)||!(n(plan.stop)>0)||!(n(plan.target)>0)||!(n(plan.reference)>0))return fail("STRUCTURAL_TARGET_REQUIRED");
  const side=plan.side,entry=side===1?tick.ask:tick.bid,trigger=side===1?tick.bid:tick.ask,d=side*(entry-plan.stop),spread=tick.ask-tick.bid,min=Math.max(spec.stopLevel,spec.freezeLevel)*spec.point;

@@ -30,7 +30,7 @@ CREATE TABLE IF NOT EXISTS sentinel_gateway.symbol_policy(
 -- Never use a later intraday balance as start-of-day equity.
 CREATE TABLE IF NOT EXISTS sentinel_gateway.day_equity(
  account_id text NOT NULL REFERENCES sentinel_gateway.account_policy(account_id),
- utc_day date NOT NULL,start_equity numeric NOT NULL CHECK(start_equity>0),
+ utc_day date NOT NULL,start_equity numeric NOT NULL CHECK(start_equity>0 AND start_equity<'Infinity'::numeric),
  source text NOT NULL CHECK(source='VERIFIED_BROKER_DAY_OPEN'),
  observed_at timestamptz NOT NULL,
  PRIMARY KEY(account_id,utc_day),
@@ -46,7 +46,7 @@ CREATE TABLE IF NOT EXISTS sentinel_gateway.intent(
  strategy_id text NOT NULL,symbol text NOT NULL,bar_time timestamptz NOT NULL,
  side smallint NOT NULL CHECK(side IN(-1,1)),comment text NOT NULL UNIQUE,
  status text NOT NULL CHECK(status IN('RESERVED','SUBMITTING','UNKNOWN','ACK','OPEN','CLOSED','NOT_SENT')),
- equity numeric NOT NULL CHECK(equity>0),risk_pct numeric NOT NULL CHECK(risk_pct>0 AND risk_pct<=0.25),
+ equity numeric NOT NULL CHECK(equity>0 AND equity<'Infinity'::numeric),risk_pct numeric NOT NULL CHECK(risk_pct>0 AND risk_pct<=0.25),
  risk_eur numeric NOT NULL CHECK(risk_eur>0 AND risk_eur<=equity*risk_pct/100 AND risk_eur<=equity*0.0025),
  spread_bps numeric NOT NULL CHECK(spread_bps>=0),request jsonb NOT NULL,
  created_at timestamptz NOT NULL DEFAULT now(),updated_at timestamptz NOT NULL DEFAULT now(),
@@ -77,7 +77,7 @@ BEGIN
  IF NOT FOUND OR NOT pol.enabled THEN RETURN 'ACCOUNT_POLICY_DISABLED'; END IF;
  SELECT * INTO apr FROM sentinel_gateway.strategy_approval WHERE account_id=p_account AND strategy_id=p_strategy AND symbol=p_symbol FOR SHARE;
  IF NOT FOUND OR apr.revoked_at IS NOT NULL OR apr.approved_at>clock_timestamp() OR apr.expires_at<=clock_timestamp()+interval '20 seconds' THEN RETURN 'STRATEGY_NOT_APPROVED'; END IF;
- IF p_equity IS NULL OR p_equity<=0 OR p_risk IS NULL OR p_risk<=0 OR p_risk>least(0.25,pol.risk_pct,apr.risk_pct) OR p_risk_eur IS NULL OR p_risk_eur<=0 OR p_risk_eur>p_equity*p_risk/100 THEN RETURN 'RISK_LIMIT'; END IF;
+ IF p_equity IS NULL OR p_equity<=0 OR p_equity>='Infinity'::numeric OR p_risk IS NULL OR p_risk<=0 OR p_risk>least(0.25,pol.risk_pct,apr.risk_pct) OR p_risk_eur IS NULL OR p_risk_eur<=0 OR p_risk_eur>p_equity*p_risk/100 THEN RETURN 'RISK_LIMIT'; END IF;
  SELECT max_spread_bps INTO cap FROM sentinel_gateway.symbol_policy WHERE account_id=p_account AND symbol=p_symbol FOR SHARE;
  IF NOT FOUND OR p_spread IS NULL OR p_spread<0 OR p_spread>cap THEN RETURN 'SPREAD_POLICY'; END IF;
  IF NOT EXISTS(SELECT 1 FROM sentinel_gateway.reconciliation WHERE account_id=p_account AND NOT blocked AND observed_at BETWEEN clock_timestamp()-interval '30 seconds' AND clock_timestamp()) THEN RETURN 'RECONCILIATION_REQUIRED'; END IF;
@@ -126,3 +126,17 @@ END $$;
 REVOKE ALL ON SCHEMA sentinel_gateway FROM PUBLIC;
 REVOKE ALL ON ALL TABLES IN SCHEMA sentinel_gateway FROM PUBLIC;
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA sentinel_gateway FROM PUBLIC;
+
+-- Separate existing restricted executor role; no UPDATE on owner approval or day baseline.
+DO $$ BEGIN
+ IF EXISTS(SELECT 1 FROM pg_roles WHERE rolname='sentinel_demo_executor') THEN
+  GRANT USAGE ON SCHEMA sentinel_gateway TO sentinel_demo_executor;
+  GRANT SELECT ON sentinel_gateway.account_policy,sentinel_gateway.strategy_approval,sentinel_gateway.symbol_policy,sentinel_gateway.day_equity,sentinel_gateway.proposal TO sentinel_demo_executor;
+  GRANT SELECT,INSERT,UPDATE ON sentinel_gateway.intent,sentinel_gateway.reconciliation TO sentinel_demo_executor;
+  GRANT INSERT ON sentinel_gateway.decision TO sentinel_demo_executor;
+  GRANT USAGE,SELECT ON ALL SEQUENCES IN SCHEMA sentinel_gateway TO sentinel_demo_executor;
+  GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA sentinel_gateway TO sentinel_demo_executor;
+  -- The existing legacy journal is consulted only for unresolved-order checks.
+  GRANT SELECT ON public.sentinel_cloud_trader_intents TO sentinel_demo_executor;
+ END IF;
+END $$;
