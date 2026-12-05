@@ -8,7 +8,8 @@
 const crypto=require("node:crypto");
 const core=require("./engine.js");
 const {blockBootstrap}=require("./robustness.js");
-const FAMILIES=["trend_pullback","donchian_breakout","rsi_reversion","atr_expansion"];
+const smc=require("./cursor-smc.js");
+const FAMILIES=["trend_pullback","donchian_breakout","rsi_reversion","atr_expansion",...smc.FAMILIES];
 const LOOKBACK=80;
 const num=x=>typeof x==="number"&&Number.isFinite(x)?x:null;
 function hash(s){return crypto.createHash("sha256").update(String(s)).digest("hex").slice(0,20);}
@@ -30,9 +31,10 @@ function seeds(){
    families.push(makeSpec("donchian_breakout",{stopATR,rewardR,lookback:rewardR===1.5?16:24}));
    families.push(makeSpec("rsi_reversion",{stopATR,rewardR,rsi:rewardR===1.5?22:28}));
    families.push(makeSpec("atr_expansion",{stopATR,rewardR,atrTrigger:rewardR===1.5?1.5:1.9}));
+   for(const family of smc.FAMILIES)families.push(makeSpec(family,{stopATR,rewardR}));
   }
  }
- return families; // 16 fixed ideas, test-count corrected across all 16.
+ return families; // All 28 seeds enter the same multiple-test correction.
 }
 function createChildren(parents,cycleId="",maxChildren=8){
  if(!Array.isArray(parents))return [];
@@ -49,6 +51,7 @@ function createChildren(parents,cycleId="",maxChildren=8){
 }
 function signal(spec,bars,ind,i){
  if(i<LOOKBACK||i>=bars.length-1)return 0;
+ if(smc.FAMILIES.includes(spec.family))return smc.detect(spec.family,bars,ind,i,spec)?.side??0;
  const b=bars[i],v=ind[i],prev=bars[i-1],older=ind[i-1];
  if(spec.family==="trend_pullback"){
   if(v.ema20>v.ema50&&prev.close<older.ema20&&b.close>v.ema20)return 1;

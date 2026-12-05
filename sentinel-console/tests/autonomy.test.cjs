@@ -21,8 +21,8 @@ function fixture(n=1200,{missingSpread=false}={}){
 }
 test("generates bounded rule variants with stable content IDs",()=>{
  const list=factory.seeds();
- assert.equal(list.length,16);
- assert.equal(new Set(list.map(x=>x.id)).size,16);
+ assert.equal(list.length,28);
+ assert.equal(new Set(list.map(x=>x.id)).size,28);
  assert.deepEqual(factory.seeds(),list);
  const offspring=factory.createChildren(list,"2026-11-18");
  assert.ok(offspring.length>0&&offspring.length<=8);
@@ -40,13 +40,13 @@ test("gross research ignores missing spread, but blocks incomplete coverage",()=
 });
 test("factory evaluates disjoint OOS windows without enabling any order",()=>{
  const r=factory.scoreFamily(fixture(3400),{coverage:"complete",truncated:false,cycleId:"unit"});
- assert.equal(r.candidates.length,16);
+ assert.equal(r.candidates.length,28);
  assert.equal(r.orders_enabled,false);
  assert.equal(r.risk_multiplier,1);
  for(const c of r.candidates){
   assert.ok(["BOOST_PAPER_RESEARCH_2X","RETIRE_PAPER_RESEARCH","OBSERVE_MORE"].includes(c.status));
   assert.ok(c.holdout.trades>=0);
-  assert.ok(c.robustness.tests_screened===16);
+  assert.ok(c.robustness.tests_screened===28);
   assert.equal(c.orders_enabled,false);
   if(c.priority_multiplier===2){
    assert.ok(c.robustness.eligible_for_paper_research);
