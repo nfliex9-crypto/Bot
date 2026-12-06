@@ -9,3 +9,16 @@ test("manual positions never managed",()=>{const p={ticket:"10",comment:"manual"
 test("endpoint denies unauthenticated requests",async()=>{assert.equal((await executor.fetch(new Request("https://test.invalid"))).status,405);assert.equal((await executor.fetch(new Request("https://test.invalid",{method:"POST",body:"{}"}))).status,401);});
 
 test("management confirmation requires exact ownership or complete closed intent",()=>{const i={signal_hash:"a",broker_ticket:"10",comment:"SMD-test",symbol:"XAUUSD",side:"1",status:"OPEN"},p={ticket:"10",comment:"SMD-test",symbol:"XAUUSD",side:"BUY",stopLoss:100};assert.equal(actionConfirmed({signal_hash:"a",type:"MODIFY",stop_loss:"100"},i,p),true);assert.equal(actionConfirmed({signal_hash:"a",type:"MODIFY",stop_loss:"100"},i,{...p,comment:"manual"}),false);assert.equal(actionConfirmed({signal_hash:"a",type:"CLOSE"},i,null),false);assert.equal(actionConfirmed({signal_hash:"a",type:"CLOSE"},{...i,status:"CLOSED"},null),true);});
+
+test("gateway schedule requires a separate credential, matching trigger and fresh exact slot",async()=>{
+ const {authorizedInvocation}=await import("../worker/realtime/meta-demo-executor.mjs");
+ const slot=Date.parse("2026-12-06T12:15:00Z"),mark="fixture-invocation",secret="f".repeat(64);
+ const body={version:1,invocation_id:mark,trigger:{name:"sentinel-meta-demo-execution",type:"schedule"},
+  data:{scheduled_at:new Date(slot).toISOString()}};
+ const req=auth=>new Request("https://fixture.invalid",{headers:{authorization:auth,"x-neon-trigger-invocation-id":mark}});
+ assert.equal(authorizedInvocation(req("Bearer "+secret),body,secret,slot+300),slot);
+ assert.equal(authorizedInvocation(req("Bearer "+"b".repeat(64)),body,secret,slot+300),null);
+ assert.equal(authorizedInvocation(req("Bearer "+secret),body,undefined,slot+300),null);
+ assert.equal(authorizedInvocation(req("Bearer "+secret),body,secret,slot+45001),null);
+ assert.equal(authorizedInvocation(req("Bearer "+secret),{...body,invocation_id:"different"},secret,slot+300),null);
+});

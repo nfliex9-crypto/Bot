@@ -10,3 +10,18 @@ test("market data remains research only",()=>{const r=radar({markets:[{symbol:"B
 test("numeric coercion rejects nonnumeric objects, arrays, booleans and whitespace",()=>{for(const x of [true,false,[],[1],{}," "])assert.equal(num(x),null);assert.equal(num("-1.2e-3"),-.0012)});
 
 test("research panel redacts secrets and cannot authorize execution",()=>{const {labView}=require("../api/nexus")._test;const x=labView({status:"LEARNING_ACTIVE",payload:{rows:[{symbol:"XAUUSD",samples:12,secret:"hidden"}]}},[],{payload:{execution_enabled:true,external:{unknown:{key:"secret"},coinbase:{status:"READY",secret:"key"}}}},[]);assert.equal(x.execution_enabled,false);assert.equal(x.minute.markets[0].secret,undefined);assert.equal(x.lab.providers.length,1);assert.equal(x.lab.providers[0].secret,undefined);});
+
+test("Nexus pins the demo and preserves unavailable, observational and actual evidence",()=>{
+ const {demoContext,intelligenceView}=require("../api/nexus")._test;
+ assert.equal(demoContext([{pinned_server:"MetaQuotes-Demo",mode:"SHADOW_ONLY"}]),true);
+ assert.equal(demoContext([{pinned_server:"MetaQuotes-Live",mode:"DEMO_EXECUTION"}]),false);
+ const radar={markets:[{symbol:"EURUSD",status:"RESEARCH_READY",momentum_z:-2},{symbol:"XAUUSD",status:"RESEARCH_READY",momentum_z:1},{symbol:"US500",status:"HISTORICAL_STALE",momentum_z:4}]};
+ const meta={dna:[{symbol:"XAUUSD",status:"DNA_READY"}],strategies:[{symbol:"XAUUSD"}]};
+ const view=intelligenceView(radar,meta,null,{memory:[]});
+ assert.deepEqual(view.momentum.map(x=>x.symbol),["EURUSD","XAUUSD"]);
+ assert.equal(view.specialists[0].strategies,1);
+ assert.equal(view.champion_challenger.status,"DATA_UNAVAILABLE");
+ assert.equal(view.champion_challenger.promotion_enabled,false);
+ assert.equal(view.failure_memory.status,"NO_VERIFIED_BOT_FILLS");
+ assert.equal(view.execution_enabled,false);
+});

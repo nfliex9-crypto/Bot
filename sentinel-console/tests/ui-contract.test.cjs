@@ -5,8 +5,9 @@ const fs=require("node:fs");
 const path=require("node:path");
 const root=path.resolve(__dirname,"..");
 const file=name=>fs.readFileSync(path.join(root,name),"utf8");
-test("production HTML uses the new MT5 onboarding and responsive theme",()=>{
- const html=file("index.html");
+test("legacy MT5 console uses the new MT5 onboarding and responsive theme",()=>{
+ const html=file("legacy.html");
+ assert.match(file("index.html"),/href="\/legacy\.html"/);
  assert.match(html,/styles-v2\.css/);
  assert.match(html,/free-ui\.js/);
  assert.match(html,/ربط MT5/);

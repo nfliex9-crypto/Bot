@@ -20,8 +20,22 @@ jobs:
         with:
           node-version: '24'
       - run: npm ci --ignore-scripts
+      - run: npx --no-install playwright install --with-deps chromium
       - name: Focused gateway tests
         run: node --test tests/order-gateway-v2.test.mjs tests/meta-demo-executor.test.mjs tests/cloud-trader.test.cjs
+      - name: Gateway PostgreSQL integration
+        run: |
+          docker pull postgres:17-alpine
+          docker run -d --name sentinel-gateway-db --network none -e POSTGRES_HOST_AUTH_METHOD=trust postgres:17-alpine
+          trap 'docker rm -f sentinel-gateway-db' EXIT
+          for i in {1..15}; do
+            docker exec sentinel-gateway-db pg_isready -h 127.0.0.1 && break
+            sleep 1
+          done
+          docker exec sentinel-gateway-db mkdir -p /tmp/review
+          docker cp migrations sentinel-gateway-db:/tmp/review/migrations
+          docker cp tests sentinel-gateway-db:/tmp/review/tests
+          docker exec sentinel-gateway-db psql -X -U postgres -f /tmp/review/tests/gateway-postgres.sql
       - name: All tests
         if: always()
         run: npm test

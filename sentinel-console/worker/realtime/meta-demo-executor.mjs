@@ -3,7 +3,7 @@ import crypto from "node:crypto";
 import {execute,reconcileCycle} from "./order-gateway.mjs";
 import {inspectCutover} from "./phase-a-flat-audit.mjs";
 import {normalize,setup} from "./meta-structure-paper.mjs";
-import {recoverWindow,expectedWeekend} from "./phase-a-history.mjs";
+import {syncSessionHistory} from "./session-history-v2.mjs";
 import {SYMBOLS,approved,identity,tickOK,contractOK,requestFor,ownedPosition,management,hash,actionConfirmed} from "./meta-demo-execution-core.mjs";
 import ticks from "./broker-ticks.cjs";
 const {streamProbeV2}=ticks;
@@ -37,35 +37,57 @@ async function run(c,slot){
  const token=decrypt(keys[0].cipher_value,c.key),read=api(token,a.provider_id);
  const audit=await inspectCutover(sql,a,read),{roster,account,orders,history}=audit;
  report.cutover_audit=audit.report;
- // This review build reports read-only evidence even for an expired/excessive account approval.
- // No order or strategy approval is created by the audit.
- if(!audit.report.flat)return {...report,status:audit.report.status};
- if(!approved(a,Date.now()))return {...report,status:"ACCOUNT_APPROVAL_NOT_VALID_AT_025"};
- if(!identity(a,roster,account,Date.now()))return {...report,status:"DEMO_IDENTITY_UNVERIFIED"};
+ if(["DEMO_IDENTITY_UNVERIFIED","BROKER_BOOK_UNVERIFIED","LEGACY_LEDGER_UNVERIFIED"].includes(audit.report.status))
+  return {...report,status:audit.report.status};
+ await sql("SELECT sentinel_gateway_v2.observe_equity_peak($1,$2)",[a.provider_id,account.account.equity]);
  const pending=Array.isArray(orders)?orders:orders?.orders,closed=Array.isArray(history)?history:history?.trades;
  const book=await reconcileCycle({sql,id:a.provider_id,positions:account.positions,pending,closed});
- if(book!=="RECONCILED")return {...report,status:book};
- const weekend=expectedWeekend(Date.now());if(weekend)return {...report,status:weekend};
- const plans=[],diagnostics=[];
- for(const s of ["XAUUSD","EURUSD"]){try{
- const at=Date.now(),deadline=at+30000;
- const [sp,m5,m15,h1]=await Promise.all([read.spec(s),...["M5","M15","H1"].map(tf=>recoverWindow(read,s,tf,at,{deadline}))]);
- const histories={M5:m5.reason,M15:m15.reason,H1:h1.reason};diagnostics.push({symbol:s,histories});
- if(![m5,m15,h1].every(x=>x.ok))continue;
- const proof=await streamProbeV2(token,a.provider_id,[s],{budgetMs:8000});
- const now=Date.now(),spec=sp?.spec,tick=proof.ticks?.[s];if(!contractOK(spec,s)||!tickOK(tick,s,now)||proof.transport?.rejected>0)continue;
- const plan=setup(m5.bars,m15.bars,h1.bars,{status:"BROKER_CONTRACT_VERIFIED",account_currency:"EUR",tick_size:spec.tickSize,tick_value_account:spec.tickValueAccount,volume_min:spec.volumeMin,volume_step:spec.volumeStep,spread_bps:10000*(tick.ask-tick.bid)/((tick.ask+tick.bid)/2)},now,.25,account.account.equity);
- if(plan)plans.push({symbol:s,plan});
- }catch{diagnostics.push({symbol:s,status:"HISTORY_OR_SPEC_UNAVAILABLE"});}}
- plans.sort((a,b)=>b.plan.score-a.plan.score);if(!plans.length)return {...report,status:"NO_VERIFIED_STRUCTURE_SETUP",history:diagnostics};
+ report.reconciliation=book;
+ const entryReady=audit.report.flat&&book==="RECONCILED"&&approved(a,Date.now())&&identity(a,roster,account,Date.now());
+ const results=await Promise.all(["XAUUSD","EURUSD"].map(async s=>{
+  try{
+   const at=Date.now(),deadline=at+30000;
+   const [m5,m15,h1]=await Promise.all(["M5","M15","H1"].map(tf=>syncSessionHistory({sql,read,scope:{account:a.provider_id,server:a.expected_server,symbol:s},tf,asOf:at,deadline})));
+   const diagnostic={symbol:s,histories:{M5:m5.reason,M15:m15.reason,H1:h1.reason}};
+   if(!entryReady||![m5,m15,h1].every(x=>x.ok))return {diagnostic};
+   const [sp,proof]=await Promise.all([read.spec(s),streamProbeV2(token,a.provider_id,[s],{budgetMs:8000})]);
+   const now=Date.now(),spec=sp?.spec,tick=proof.ticks?.[s];
+   if(!contractOK(spec,s)||!tickOK(tick,s,now)||proof.transport?.rejected>0)return {diagnostic:{...diagnostic,status:"BROKER_CONTRACT_OR_CLOCK_UNVERIFIED"}};
+   const plan=setup(m5.bars,m15.bars,h1.bars,{status:"BROKER_CONTRACT_VERIFIED",account_currency:"EUR",tick_size:spec.tickSize,tick_value_account:spec.tickValueAccount,volume_min:spec.volumeMin,volume_step:spec.volumeStep,spread_bps:10000*(tick.ask-tick.bid)/((tick.ask+tick.bid)/2)},now,.25,account.account.equity);
+   return {diagnostic,plan,symbol:s};
+  }catch{return {diagnostic:{symbol:s,status:"HISTORY_OR_SPEC_UNAVAILABLE"}};}
+ }));
+ const diagnostics=results.map(x=>x.diagnostic);
+ const plans=results.filter(x=>x.plan).sort((a,b)=>b.plan.score-a.plan.score);
+ if(!entryReady)return {...report,status:!audit.report.flat?audit.report.status:book!=="RECONCILED"?book:"ACCOUNT_APPROVAL_NOT_VALID_AT_025",history:diagnostics};
+ if(!plans.length)return {...report,status:"NO_VERIFIED_STRUCTURE_SETUP",history:diagnostics};
  // Review build is intentionally dry-run only. No owner approval or deployment implied.
- return execute({sql,read,token,approval:a,signal:plans[0],probe:s=>streamProbeV2(token,a.provider_id,[s],{budgetMs:8000}),dryRun:true});
+ const r=await execute({sql,read,token,approval:a,signal:plans[0],probe:s=>streamProbeV2(token,a.provider_id,[s],{budgetMs:8000}),dryRun:true});
+ return {...report,...r,history:diagnostics};
+}
+export function authorizedInvocation(request,body,secret,now=Date.now()){
+ const mark=request.headers.get("x-neon-trigger-invocation-id"),header=request.headers.get("authorization");
+ const slot=Date.parse(body?.data?.scheduled_at);
+ if(!/^[a-f0-9]{64}$/i.test(secret??"")||!/^Bearer [a-f0-9]{64}$/i.test(header??"")||
+  !mark||mark.length<8||mark.length>256||body?.version!==1||body.invocation_id!==mark||
+  body.trigger?.name!=="sentinel-meta-demo-execution"||body.trigger?.type!=="schedule"||
+  !Number.isSafeInteger(slot)||slot%60000!==0||slot>now||now-slot>45000)return null;
+ return crypto.timingSafeEqual(Buffer.from(header.slice(7)),Buffer.from(secret))?slot:null;
 }
 export default {async fetch(request){
  if(request.method!=="POST")return new Response("Method not allowed",{status:405});
- const mark=request.headers.get("x-neon-trigger-invocation-id");let x;try{x=await request.json();}catch{return new Response("Bad request",{status:400});}
- if(!mark||mark.length<8||mark.length>256||x?.version!==1||x.invocation_id!==mark||x.trigger?.name!=="sentinel-meta-demo-execution"||x.trigger?.type!=="schedule")return new Response("Unauthorized",{status:401});
- const c=cfg();if(!c){const r={status:"EXECUTOR_CONFIGURATION_REQUIRED",orders_sent:0,scope:"METAQUOTES_DEMO_ONLY"};console.info(JSON.stringify({event:"SENTINEL_META_DEMO",...r}));return Response.json(r);}
- const slot=Math.floor(Date.now()/60000)*60000;let r;try{r=await run(c,slot);await db(c,"INSERT INTO sentinel_demo_exec.cycles(slot,status,payload) VALUES($1,$2,$3::jsonb) ON CONFLICT DO NOTHING",[iso(slot),r.status,JSON.stringify(r)]);}catch{r={status:"EXECUTOR_DB_OR_RUNTIME_ERROR",orders_sent:0};}
- console.info(JSON.stringify({event:"SENTINEL_META_DEMO",...r}));return Response.json(r);
+ let body;try{body=await request.json();}catch{return new Response("Bad request",{status:400});}
+ const slot=authorizedInvocation(request,body,process.env.SENTINEL_GATEWAY_TRIGGER_SECRET);
+ if(slot===null)return new Response("Unauthorized",{status:401});
+ const c=cfg();
+ if(!c)return Response.json({status:"EXECUTOR_CONFIGURATION_REQUIRED",orders_sent:0},{status:503});
+ let r;
+ try{
+  const claimed=await db(c,"INSERT INTO sentinel_demo_exec.cycles(slot,status,payload,gateway_account_id) SELECT $1,'RUNNING','{}'::jsonb,provider_id FROM sentinel_stream.meta_account_binding WHERE id=1 AND server='MetaQuotes-Demo' ON CONFLICT DO NOTHING RETURNING slot",[iso(slot)]);
+  if(claimed.length!==1)return Response.json({status:"SLOT_ALREADY_CLAIMED",orders_sent:0});
+  try{r=await run(c,slot);}catch{r={status:"EXECUTOR_DB_OR_RUNTIME_ERROR",orders_sent:0};}
+  await db(c,"UPDATE sentinel_demo_exec.cycles SET status=$2,payload=$3::jsonb WHERE slot=$1 AND status='RUNNING'",[iso(slot),r.status,JSON.stringify(r)]);
+ }catch{r={status:"EXECUTOR_DB_OR_RUNTIME_ERROR",orders_sent:0};}
+ console.info(JSON.stringify({event:"SENTINEL_META_DEMO",...r}));
+ return Response.json(r,r.status==="EXECUTOR_DB_OR_RUNTIME_ERROR"?{status:503}:{});
 }};
