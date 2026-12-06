@@ -49,8 +49,9 @@ export async function execute({sql,read,token,approval,signal,probe,fetcher=fetc
   const [roster,account,orders,history,sp,proof]=await Promise.all([read.roster(),read.account(),read.orders(),read.history(),read.spec(s),probe(s)]);
   const now=clock(),tick=proof?.ticks?.[s],spec=sp?.spec;
   if(!identity(approval,roster,account,now))return {reason:"DEMO_IDENTITY_UNVERIFIED"};
-  // An entry on a netting account could modify a concurrently opened manual position.
-  if(!dryRun&&account.account.marginMode!=="ACCOUNT_MARGIN_MODE_RETAIL_HEDGING")return {reason:"HEDGING_ACCOUNT_REQUIRED"};
+  // TickerAll exposes the live MT5 margin model on the account roster.
+  const rosterAccount=(Array.isArray(roster)?roster:roster.accounts).find(x=>x.id===id);
+  if(!dryRun&&rosterAccount.marginMode!=="hedging")return {reason:"HEDGING_ACCOUNT_REQUIRED"};
   const pending=Array.isArray(orders)?orders:orders?.orders,closed=Array.isArray(history)?history:history?.trades;
   if(!Array.isArray(pending)||!Array.isArray(closed)||orders?.truncated===true||history?.truncated===true||orders?.complete===false||history?.complete===false)return {reason:"BROKER_BOOK_UNKNOWN"};
   const book=await reconcileCycle({sql,id,positions:account.positions,pending,closed,symbol:s,excludeHash:key});if(book!=="RECONCILED")return {reason:book};

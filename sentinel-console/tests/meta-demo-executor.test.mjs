@@ -22,3 +22,13 @@ test("gateway schedule requires a separate credential, matching trigger and fres
  assert.equal(authorizedInvocation(req("Bearer "+secret),body,secret,slot+45001),null);
  assert.equal(authorizedInvocation(req("Bearer "+secret),{...body,invocation_id:"different"},secret,slot+300),null);
 });
+
+test("authenticated manual dry run uses a separate invocation header and trigger type",async()=>{
+ const {authorizedInvocation}=await import("../worker/realtime/meta-demo-executor.mjs");
+ const slot=Date.parse("2026-12-06T12:15:00Z"),id="manual-fixture",secret="c".repeat(64);
+ const request=new Request("https://fixture.invalid",{headers:{authorization:"Bearer "+secret,"x-sentinel-dry-run-id":id}});
+ const body={version:1,invocation_id:id,trigger:{name:"sentinel-meta-demo-execution",type:"manual-dry-run"},data:{scheduled_at:new Date(slot).toISOString()}};
+ assert.equal(authorizedInvocation(request,body,secret,slot+200),slot);
+ assert.equal(authorizedInvocation(request,{...body,trigger:{...body.trigger,type:"schedule"}},secret,slot+200),null);
+ assert.equal(authorizedInvocation(request,body,"a".repeat(64),slot+200),null);
+});

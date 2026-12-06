@@ -8,7 +8,16 @@ import {SYMBOLS,approved,identity,tickOK,contractOK,requestFor,ownedPosition,man
 import ticks from "./broker-ticks.cjs";
 const {streamProbeV2}=ticks;
 const iso=t=>new Date(t).toISOString(),safe=s=>String(s||"").replace(/[^A-Z0-9_]/gi,"_").slice(0,90);
-const cfg=()=>{const conn=process.env.DEMO_DATABASE_URL,key=process.env.MT5_CLOUD_ENCRYPTION_KEY;if(!conn||!key)return null;try{const u=new URL(conn);if(!u.hostname.endsWith(".neon.tech")||decodeURIComponent(u.username)!=="sentinel_demo_executor"||!["postgres:","postgresql:"].includes(u.protocol)||!/^[a-f0-9]{64}$/i.test(key))return null;return {conn,key,host:u.hostname};}catch{return null;}};
+const cfg=()=>{
+ const conn=process.env.DEMO_DATABASE_URL,key=process.env.MT5_CLOUD_ENCRYPTION_KEY;
+ if(!conn)return null;
+ try{
+  const u=new URL(conn);
+  if(!u.hostname.endsWith(".neon.tech")||decodeURIComponent(u.username)!=="sentinel_demo_executor"||
+   !["postgres:","postgresql:"].includes(u.protocol))return null;
+  return {conn,key:/^[a-f0-9]{64}$/i.test(key??"")?key:null,host:u.hostname};
+ }catch{return null;}
+};
 const decrypt=(cipher,key)=>{const a=String(cipher).split(".");if(a.length!==3)throw Error("INVALID_ENCRYPTED_TOKEN");const d=crypto.createDecipheriv("aes-256-gcm",Buffer.from(key,"hex"),Buffer.from(a[0],"base64"));d.setAuthTag(Buffer.from(a[1],"base64"));return Buffer.concat([d.update(Buffer.from(a[2],"base64")),d.final()]).toString("utf8");};
 async function db(c,q,params=[]){const r=await fetch("https://"+c.host+"/sql",{method:"POST",headers:{"Content-Type":"application/json","Neon-Connection-String":c.conn,"Neon-Raw-Text-Output":"false","Neon-Array-Mode":"false"},body:JSON.stringify({query:q,params}),redirect:"error",signal:AbortSignal.timeout(8000)});if(!r.ok)throw Error("DB_UNAVAILABLE");const j=await r.json();if(!Array.isArray(j.rows))throw Error("DB_INVALID");return j.rows;}
 const BASE="https://api.tickerall.com";
@@ -33,6 +42,7 @@ const approvalQ="SELECT a.provider_id,a.expected_server,a.expected_last4,a.risk_
 async function run(c,slot){
  const sql=(q,p)=>db(c,q,p),report={status:"BLOCKED",orders_sent:0,scope:"METAQUOTES_DEMO_ONLY"};
  const [a]=await sql(approvalQ);if(!a||a.expected_server!=="MetaQuotes-Demo")return {...report,status:"PINNED_DEMO_REQUIRED"};
+ if(!c.key)return {...report,status:"BROKER_DEMO_DECRYPTION_SECRET_REQUIRED"};
  const keys=await sql("SELECT cipher_value FROM sentinel_demo_exec.provider_config LIMIT 1");if(keys.length!==1)return {...report,status:"TICKERALL_KEY_UNAVAILABLE"};
  const token=decrypt(keys[0].cipher_value,c.key),read=api(token,a.provider_id);
  const audit=await inspectCutover(sql,a,read),{roster,account,orders,history}=audit;
@@ -66,11 +76,13 @@ async function run(c,slot){
  return {...report,...r,history:diagnostics};
 }
 export function authorizedInvocation(request,body,secret,now=Date.now()){
- const mark=request.headers.get("x-neon-trigger-invocation-id"),header=request.headers.get("authorization");
+ const native=request.headers.get("x-neon-trigger-invocation-id"),manual=request.headers.get("x-sentinel-dry-run-id");
+ const mark=manual??native,header=request.headers.get("authorization");
+ const type=manual?"manual-dry-run":"schedule";
  const slot=Date.parse(body?.data?.scheduled_at);
- if(!/^[a-f0-9]{64}$/i.test(secret??"")||!/^Bearer [a-f0-9]{64}$/i.test(header??"")||
+ if((manual&&native)||!/^[a-f0-9]{64}$/i.test(secret??"")||!/^Bearer [a-f0-9]{64}$/i.test(header??"")||
   !mark||mark.length<8||mark.length>256||body?.version!==1||body.invocation_id!==mark||
-  body.trigger?.name!=="sentinel-meta-demo-execution"||body.trigger?.type!=="schedule"||
+  body.trigger?.name!=="sentinel-meta-demo-execution"||body.trigger?.type!==type||
   !Number.isSafeInteger(slot)||slot%60000!==0||slot>now||now-slot>45000)return null;
  return crypto.timingSafeEqual(Buffer.from(header.slice(7)),Buffer.from(secret))?slot:null;
 }

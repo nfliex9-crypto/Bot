@@ -5,7 +5,7 @@ test("no other direct order transport in active Node source or native MT5 adapte
 
 function fixture({revoked=false,timeout=false,manual=false,dryAdmission="DRY_RUN_APPROVED"}={}){
  const now=Date.now(),id="fixture-demo",approval={approved:true,expected_server:"MetaQuotes-Demo",scope:"DEMO_TRIAL_ONLY",provider_id:id,expected_last4:"1234",risk_pct:.25,expires_at:new Date(now+3600000).toISOString()};
- const r={id,broker:"mt5",isDemo:true,hot:true,readOnly:false,server:"MetaQuotes-Demo",accountNumber:"****1234"},d={...r,status:"online",account:{accountType:"demo",currency:"EUR",equity:3000,marginMode:"ACCOUNT_MARGIN_MODE_RETAIL_HEDGING"},positions:manual?[{symbol:"XAUUSD",comment:"manual",ticket:"1"}]:[]};
+ const r={id,broker:"mt5",isDemo:true,hot:true,readOnly:false,server:"MetaQuotes-Demo",accountNumber:"****1234",marginMode:"hedging"},d={...r,status:"online",account:{accountType:"demo",currency:"EUR",equity:3000},positions:manual?[{symbol:"XAUUSD",comment:"manual",ticket:"1"}]:[]};
  const spec={name:"XAUUSD",specSource:"broker",tickValueCurrency:{source:"wire",code:"EUR"},tickSize:.01,tickValueAccount:1,point:.01,volumeMin:.01,volumeStep:.01,volumeMax:10,stopLevel:1,freezeLevel:1,digits:2};
  const tick={symbol:"XAUUSD",broker_clock_verified:true,source_at:now,bid:100,ask:100.02};
  let state=null,sends=0,header=null;
@@ -47,8 +47,9 @@ test("reconciliation requires exact owned ticket and complete broker costs befor
 });
 
 test("submission is blocked when the broker has not verified hedging",async()=>{
- const f=fixture(),account=f.args.read.account;
- f.args.read.account=async()=>{const x=await account();return {...x,account:{...x.account,marginMode:"ACCOUNT_MARGIN_MODE_RETAIL_NETTING"}};};
+ const f=fixture(),roster=f.args.read.roster;
+ const records=await roster();
+ f.args.read.roster=async()=>({accounts:[{...records[0],marginMode:"netting"}]});
  assert.equal((await execute(f.args)).status,"HEDGING_ACCOUNT_REQUIRED");
  assert.equal(f.stats().sends,0);
 });
