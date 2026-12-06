@@ -1,0 +1,12 @@
+-- Optional isolated Nexus preview. This login can write only LSE research snapshots.
+GRANT USAGE ON SCHEMA public,sentinel_stream TO sentinel_lse_research;
+GRANT sentinel_gateway_dashboard_read TO sentinel_lse_research;
+GRANT SELECT ON public.sentinel_autonomy_broker_hypotheses,public.sentinel_autonomy_candidates,
+ public.sentinel_autonomy_papers,public.sentinel_brain_candles,public.sentinel_cloud_trader_cycles,
+ public.sentinel_cloud_trader_fills,public.sentinel_cloud_trader_intents,
+ public.sentinel_nexus_market_candles,public.sentinel_v3_shadow_cycles TO sentinel_lse_research;
+GRANT SELECT ON sentinel_stream.meta_account_binding,sentinel_stream.meta_demo_execution_approval,
+ sentinel_stream.meta_forecasts,sentinel_stream.meta_lab_summary,sentinel_stream.meta_lab_trials,
+ sentinel_stream.meta_m1_cycles,sentinel_stream.meta_m1_observations,sentinel_stream.meta_m1_state,
+ sentinel_stream.meta_m5_parity,sentinel_stream.meta_paper_positions,
+ sentinel_stream.meta_v151_cf,sentinel_stream.meta_v151_dna TO sentinel_lse_research;

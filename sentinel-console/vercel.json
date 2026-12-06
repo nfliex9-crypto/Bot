@@ -19,6 +19,9 @@
     "api/adaptive-v3.js": {
       "maxDuration": 60
     },
+    "api/lse-research.js": {
+      "maxDuration": 60
+    },
     "api/nexus.js": {
       "maxDuration": 30
     }
@@ -57,6 +60,6 @@
       "sentinel-independent-trader-v1": false
     }
   },
-  "ignoreCommand": "if [ \"$VERCEL_GIT_COMMIT_REF\" = \"sentinel-nexus-secure-v1\" ] || [ \"$VERCEL_GIT_COMMIT_REF\" = \"sentinel-v11-realtime-learning\" ]; then exit 1; else exit 0; fi",
+  "ignoreCommand": "if [ \"$VERCEL_GIT_COMMIT_REF\" = \"sentinel-nexus-secure-v1\" ] || [ \"$VERCEL_GIT_COMMIT_REF\" = \"sentinel-v11-realtime-learning\" ]; then exit 1; fi; if [ \"$VERCEL_GIT_COMMIT_REF\" = \"dev/sentinel-gateway-completion-20261206\" ] && [ -n \"$LSE_KEY\" ] && [ -n \"$LSE_RESEARCH_DATABASE_URL\" ] && [ \"$DATABASE_URL\" = \"$LSE_RESEARCH_DATABASE_URL\" ]; then exit 1; fi; exit 0",
   "installCommand": "npm ci --omit=dev --ignore-scripts --no-audit --no-fund"
 }

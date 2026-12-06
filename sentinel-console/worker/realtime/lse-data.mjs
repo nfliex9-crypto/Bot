@@ -14,7 +14,7 @@ const code=x=>String(x??"").toUpperCase().replace(/[^A-Z0-9]/g,"");
 const numeric=x=>typeof x==="number"?x:typeof x==="string"&&x.trim()?Number(x):NaN;
 const integer=x=>Number.isSafeInteger(x)&&x>=0;
 const unavailable=reason=>({source:SOURCE,status:reason,execution_enabled:false});
-export function createLseClient({key,fetcher=fetch,clock=Date.now,maxCalls=16,minIntervalMs=1100,sleep=ms=>new Promise(r=>setTimeout(r,ms))}={}){
+export function createLseClient({key,fetcher=fetch,clock=Date.now,maxCalls=16,minIntervalMs=1100,requestTimeoutMs=6000,sleep=ms=>new Promise(r=>setTimeout(r,ms))}={}){
  let calls=0,last=-Infinity,stopped=false;
  return {async get(route,params={}){
  if(typeof key!=="string"||!key.trim())throw Error("LSE_KEY_MISSING");
@@ -24,7 +24,7 @@ export function createLseClient({key,fetcher=fetch,clock=Date.now,maxCalls=16,mi
  calls++;last=clock();
  const url=new URL("/v3/"+route,BASE);
  url.search=new URLSearchParams(params);
- let r;try{r=await fetcher(url.toString(),{method:"GET",headers:{"X-API-Key":key,Accept:"application/json"},redirect:"error",cache:"no-store",signal:AbortSignal.timeout(6000)});}catch{stopped=true;throw Error("LSE_NETWORK_ERROR");}
+ let r;try{r=await fetcher(url.toString(),{method:"GET",headers:{"X-API-Key":key,Accept:"application/json"},redirect:"error",cache:"no-store",signal:AbortSignal.timeout(requestTimeoutMs)});}catch{stopped=true;throw Error("LSE_NETWORK_ERROR");}
  if(!r.ok){if([401,403,429].includes(r.status))stopped=true;throw Error("LSE_HTTP_"+(integer(r.status)?r.status:0));}
  const raw=await r.text();if(raw.length>1000000)throw Error("LSE_RESPONSE_TOO_LARGE");
  try{return JSON.parse(raw);}catch{throw Error("LSE_INVALID_JSON");}
@@ -49,9 +49,9 @@ export function normalizePreview(payload,pair,tf,receivedAt){
  bars.sort((a,b)=>a.bar_time.localeCompare(b.bar_time));
  return {status:bars.length?"PREVIEW_RESEARCH_ONLY":"NO_CLOSED_BARS",symbol:pair.symbol,market:pair.market,vendor_symbol:pair.vendor_symbol,timeframe:tf,rows:bars,coverage:"UNVERIFIED_PREVIEW",execution_enabled:false};
 }
-export async function collectLse({key=process.env.LSE_KEY,fetcher=fetch,clock=Date.now,sleep,markets=MARKETS,timeframe="1h"}={}){
+export async function collectLse({key=process.env.LSE_KEY,fetcher=fetch,clock=Date.now,sleep,requestTimeoutMs,markets=MARKETS,timeframe="1h"}={}){
  if(!key)return unavailable("LSE_KEY_MISSING");
- const client=createLseClient({key,fetcher,clock,sleep});
+ const client=createLseClient({key,fetcher,clock,sleep,requestTimeoutMs});
  let usage;try{usage=await client.get("usage");}catch(e){return unavailable(/^LSE_[A-Z_0-9]+$/.test(e?.message)?e.message:"LSE_ERROR");}
  // This adapter only performs small, uncharged preview requests on a free plan.
  if(usage?.plan!=="free"||!Array.isArray(usage.markets)||!integer(usage.calls_per_minute)||usage.calls_per_minute<20)return unavailable("LSE_FREE_PLAN_OR_QUOTA_UNVERIFIED");
