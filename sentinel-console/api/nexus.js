@@ -61,7 +61,7 @@ const code=x=>typeof x==="string"&&/^[A-Z][A-Z0-9_]{0,89}$/.test(x)?x:null;
 const brokerTicket=x=>typeof x==="string"&&/^\d{1,20}$/.test(x)?x:null;
 async function loadGateway(sql){
  const [cycles,intents,decisions,fills,totals,memory]=await Promise.all([
-  sql`SELECT slot,status,reconciliation,history,preflight FROM sentinel_gateway_v2.dashboard_cycles ORDER BY slot DESC LIMIT 20`,
+  sql`SELECT slot,status,reconciliation,history,preflight,broker,markets FROM sentinel_gateway_v2.dashboard_cycles ORDER BY slot DESC LIMIT 20`,
   sql`SELECT symbol,side,strategy_id,status,broker_ticket,updated_at FROM sentinel_gateway_v2.dashboard_intents ORDER BY updated_at DESC LIMIT 30`,
   sql`SELECT observed_at,stage,reason FROM sentinel_gateway_v2.dashboard_decisions ORDER BY observed_at DESC LIMIT 25`,
   sql`SELECT symbol,side,strategy_id,broker_ticket,closed_at,profit,swap,commission,currency,net FROM sentinel_gateway_v2.dashboard_fills ORDER BY closed_at DESC LIMIT 30`,
@@ -71,6 +71,12 @@ async function loadGateway(sql){
  return {
   status:"DRY_RUN_ONLY",execution_enabled:false,
   cycles:cycles.map(x=>({at:stamp(x.slot),status:code(x.status),reconciliation:code(x.reconciliation),
+   broker:x.broker?.account_verified===true&&x.broker.server==="MetaQuotes-Demo"?{
+    currency:clean(x.broker.currency,4),balance:num(x.broker.balance),equity:num(x.broker.equity),
+    margin_mode:clean(x.broker.margin_mode,12),at:stamp(x.broker.observed_at)}:null,
+   markets:(Array.isArray(x.markets)?x.markets:[]).filter(y=>SYMBOLS.has(y.symbol)).slice(0,2).map(y=>({
+    symbol:y.symbol,contract_verified:y.contract_verified===true,quote_status:code(y.quote?.status),
+    bid:num(y.quote?.bid),ask:num(y.quote?.ask),at:stamp(y.quote?.at),closed_bars:num(y.closed_bars),candle_status:code(y.candle_status)})),
    preflight:x.preflight&&SYMBOLS.has(x.preflight.symbol)?{symbol:x.preflight.symbol,side:Number(x.preflight.side)===1?"BUY":"SELL",
     risk_pct:num(x.preflight.risk_pct),risk_eur:num(x.preflight.risk_eur),volume:num(x.preflight.volume),spread_bps:num(x.preflight.spread_bps),
     quote_at:stamp(x.preflight.quote_at)}:null,

@@ -32,3 +32,16 @@ test("authenticated manual dry run uses a separate invocation header and trigger
  assert.equal(authorizedInvocation(request,{...body,trigger:{...body.trigger,type:"schedule"}},secret,slot+200),null);
  assert.equal(authorizedInvocation(request,body,"a".repeat(64),slot+200),null);
 });
+
+test("unauthenticated clock or rejected stream evidence never becomes an execution quote",async()=>{
+ const {quoteEvidence}=await import("../worker/realtime/meta-demo-executor.mjs");
+ const now=Date.now(),symbol="EURUSD";
+ const tick={symbol,bid:1.04,ask:1.05,source_at:now-500,broker_clock_verified:true};
+ const rest={symbol,bid:1.06,ask:1.07};
+ for(const [t,rejected] of [[{...tick,broker_clock_verified:false},0],[tick,1],[{...tick,source_at:now-11000},0]]){
+  assert.deepEqual(quoteEvidence(symbol,t,rest,{rejected},now),
+   {status:"REST_QUOTE_CLOCK_UNVERIFIED",bid:1.06,ask:1.07,at:null,execution_quote_verified:false});
+ }
+ assert.equal(quoteEvidence(symbol,tick,null,{rejected:0},now).execution_quote_verified,true);
+ assert.equal(quoteEvidence(symbol,null,{...rest,symbol:"XAUUSD"},{rejected:0},now).bid,null);
+});

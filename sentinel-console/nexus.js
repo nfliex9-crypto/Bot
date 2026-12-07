@@ -130,6 +130,12 @@ function renderGateway(){
   list(g.fills).map(x=>[x.symbol,x.side,x.family,x.ticket,date(x.closed_at),val(x.gross),val(x.swap),val(x.commission),val(x.net),x.currency]));
  evidenceTable(panel,"Gateway net by currency",["CCY","Closed","Net"],list(g.totals).map(x=>[x.currency,integer(x.n),val(x.net)]));
  evidenceTable(panel,"Executor cycles",["UTC","Status","Reconciliation"],list(g.cycles).map(x=>[date(x.at),short(x.status),short(x.reconciliation)]));
+ const broker=list(g.cycles).find(x=>x.broker)?.broker;
+ if(broker)evidenceTable(panel,"Verified MetaQuotes Demo",["Observed UTC","Balance","Equity","Currency","Margin model"],
+  [[date(broker.at),fmt(broker.balance),fmt(broker.equity),broker.currency,short(broker.margin_mode)]]);
+ const cycle=list(g.cycles).find(x=>list(x.markets).length);
+ if(cycle)evidenceTable(panel,"Broker market evidence",["Market","Bid","Ask","Quote status","Quote UTC","M5 bars","History status"],
+  cycle.markets.map(x=>[x.symbol,fmt(x.bid,5),fmt(x.ask,5),short(x.quote_status),date(x.at),integer(x.closed_bars),short(x.candle_status)]));
  evidenceTable(panel,"Dry-run sizing",["Quote UTC","Market","Side","Risk (%)","Risk EUR","Lots","Spread (bps)"],
   list(g.cycles).filter(x=>x.preflight).map(({preflight:p})=>[date(p.quote_at),p.symbol,p.side,fmt(p.risk_pct,2),fmt(p.risk_eur),fmt(p.volume),fmt(p.spread_bps)]));
  evidenceTable(panel,"Candle synchronization",["UTC","Market","M5","M15","H1","Status"],

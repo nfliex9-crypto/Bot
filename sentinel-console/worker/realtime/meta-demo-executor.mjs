@@ -3,11 +3,13 @@ import crypto from "node:crypto";
 import {execute,reconcileCycle} from "./order-gateway.mjs";
 import {inspectCutover} from "./phase-a-flat-audit.mjs";
 import {normalize,setup} from "./meta-structure-paper.mjs";
+import {CONFIG,inspectPage} from "./phase-a-history.mjs";
 import {syncSessionHistory} from "./session-history-v2.mjs";
 import {SYMBOLS,approved,identity,tickOK,contractOK,requestFor,ownedPosition,management,hash,actionConfirmed} from "./meta-demo-execution-core.mjs";
 import ticks from "./broker-ticks.cjs";
 const {streamProbeV2}=ticks;
-const iso=t=>new Date(t).toISOString(),safe=s=>String(s||"").replace(/[^A-Z0-9_]/gi,"_").slice(0,90);
+const iso=t=>new Date(t).toISOString();
+const MARKETS=["XAUUSD","EURUSD"];
 const cfg=()=>{
  const conn=process.env.DEMO_DATABASE_URL,key=process.env.MT5_CLOUD_ENCRYPTION_KEY;
  if(!conn)return null;
@@ -32,11 +34,29 @@ function api(token,id){
  }
  const sym=s=>{if(!rx.test(s)||!SYMBOLS.includes(s))throw Error("SYMBOL_INVALID");return s;};
  const ticket=t=>{if(!/^\d{1,20}$/.test(String(t)))throw Error("TICKET_INVALID");return String(t);};
- return {roster:()=>call("/v1/accounts"),account:()=>call(root),orders:()=>call(root+"/orders"),history:()=>call(root+"/history"),catalog:()=>call(root+"/symbols"),spec:s=>call(root+"/symbols/"+sym(s)+"/spec"),bars:(s,tf,hours)=>call(root+"/candles?symbol="+encodeURIComponent(sym(s))+"&timeframe="+tf+"&hours="+hours),barsRange:(s,tf,from,to)=>call(root+"/candles?symbol="+encodeURIComponent(sym(s))+"&timeframe="+tf+"&from="+encodeURIComponent(iso(from))+"&to="+encodeURIComponent(iso(to)))};
+ return {roster:()=>call("/v1/accounts"),account:()=>call(root),orders:()=>call(root+"/orders"),history:()=>call(root+"/history"),catalog:()=>call(root+"/symbols"),spec:s=>call(root+"/symbols/"+sym(s)+"/spec"),quote:s=>call(root+"/symbols/"+sym(s)+"/quote"),bars:(s,tf,hours)=>call(root+"/candles?symbol="+encodeURIComponent(sym(s))+"&timeframe="+tf+"&hours="+hours),barsRange:(s,tf,from,to)=>call(root+"/candles?symbol="+encodeURIComponent(sym(s))+"&timeframe="+tf+"&from="+encodeURIComponent(iso(from))+"&to="+encodeURIComponent(iso(to)))};
 }
 function brokerBars(raw,tf,now){
  const n={M5:300000,M15:900000,H1:3600000}[tf];if(!n||!Array.isArray(raw?.candles)||raw.timeBasis&&String(raw.timeBasis).toLowerCase()!=="utc")return [];
  return normalize(raw.candles.map(x=>{let t=x.timestamp??x.time;if(typeof t==="number")t=t<1e11?t*1000:t;else t=Date.parse(t);return {bar_time:Number.isFinite(t)?iso(t):null,fetched_at:iso(now),open:x.open,high:x.high,low:x.low,close:x.close};}),n,now);
+}
+const settled=promise=>promise.catch(()=>null);
+const validQuote=(q,s)=>q?.symbol===s&&Number.isFinite(q.bid)&&Number.isFinite(q.ask)&&q.bid>0&&q.ask>q.bid;
+export function quoteEvidence(symbol,tick,rest,transport,now){
+ if(tickOK(tick,symbol,now)&&transport?.rejected===0){
+  return {status:"BROKER_CLOCK_VERIFIED",bid:tick.bid,ask:tick.ask,at:iso(tick.source_at),execution_quote_verified:true};
+ }
+ if(validQuote(rest,symbol))return {status:"REST_QUOTE_CLOCK_UNVERIFIED",bid:rest.bid,ask:rest.ask,at:null,execution_quote_verified:false};
+ return {status:"BROKER_QUOTE_UNAVAILABLE",bid:null,ask:null,at:null,execution_quote_verified:false};
+}
+async function marketEvidence(read,probe,symbol,at){
+ const period=CONFIG.M5.period,to=Math.floor(at/period)*period,from=to-6*period;
+ const [spec,rest,page,proof]=await Promise.all([
+  settled(read.spec(symbol)),settled(read.quote(symbol)),settled(read.barsRange(symbol,"M5",from,to-1)),probe
+ ]);
+ const candle=page&&inspectPage(page,"M5",from,to,at);
+ const quote=quoteEvidence(symbol,proof?.ticks?.[symbol],rest,proof?.transport,Date.now());
+ return {symbol,contract_verified:contractOK(spec?.spec,symbol),quote,candle_status:candle?.reason??"BROKER_RANGE_FAILED",closed_bars:candle?.bars?.length??0};
 }
 const approvalQ="SELECT a.provider_id,a.expected_server,a.expected_last4,a.risk_pct,a.approved,a.expires_at,a.scope FROM sentinel_stream.meta_demo_execution_approval a JOIN sentinel_stream.meta_account_binding b ON b.id=a.binding_id AND b.provider_id=a.provider_id AND b.server=a.expected_server WHERE b.id=1 AND b.server='MetaQuotes-Demo'";
 async function run(c,slot){
@@ -44,17 +64,31 @@ async function run(c,slot){
  const [a]=await sql(approvalQ);if(!a||a.expected_server!=="MetaQuotes-Demo")return {...report,status:"PINNED_DEMO_REQUIRED"};
  if(!c.key)return {...report,status:"BROKER_DEMO_DECRYPTION_SECRET_REQUIRED"};
  const keys=await sql("SELECT cipher_value FROM sentinel_demo_exec.provider_config LIMIT 1");if(keys.length!==1)return {...report,status:"TICKERALL_KEY_UNAVAILABLE"};
- const token=decrypt(keys[0].cipher_value,c.key),read=api(token,a.provider_id);
- const audit=await inspectCutover(sql,a,read),{roster,account,orders,history}=audit;
+ let token;
+ try{token=decrypt(keys[0].cipher_value,c.key);}catch{return {...report,status:"BROKER_DEMO_DECRYPTION_FAILED"};}
+ const read=api(token,a.provider_id);
+ let audit;
+ try{audit=await inspectCutover(sql,a,read);}catch(e){
+  const reason=typeof e?.message==="string"&&/^BROKER_HTTP_[45]\d{2}$/.test(e.message)?e.message:"BROKER_OR_DB_READ_UNAVAILABLE";
+  return {...report,status:reason};
+ }
+ const {roster,account,orders,history}=audit;
  report.cutover_audit=audit.report;
  if(["DEMO_IDENTITY_UNVERIFIED","BROKER_BOOK_UNVERIFIED","LEGACY_LEDGER_UNVERIFIED"].includes(audit.report.status))
   return {...report,status:audit.report.status};
+ const brokerRecord=(Array.isArray(roster)?roster:roster.accounts).find(x=>x.id===a.provider_id);
+ report.broker={server:"MetaQuotes-Demo",currency:account.account.currency,
+  balance:Number.isFinite(account.account.balance)?account.account.balance:null,equity:account.account.equity,
+  margin_mode:["hedging","netting","exchange"].includes(brokerRecord.marginMode)?brokerRecord.marginMode:null,
+  account_verified:true,observed_at:iso(Date.now())};
+ const at=Date.now(),probe=settled(streamProbeV2(token,a.provider_id,MARKETS,{budgetMs:8000}));
+ const inspectedMarkets=Promise.all(MARKETS.map(s=>marketEvidence(read,probe,s,at)));
  await sql("SELECT sentinel_gateway_v2.observe_equity_peak($1,$2)",[a.provider_id,account.account.equity]);
  const pending=Array.isArray(orders)?orders:orders?.orders,closed=Array.isArray(history)?history:history?.trades;
  const book=await reconcileCycle({sql,id:a.provider_id,positions:account.positions,pending,closed});
  report.reconciliation=book;
  const entryReady=audit.report.flat&&book==="RECONCILED"&&approved(a,Date.now())&&identity(a,roster,account,Date.now());
- const results=await Promise.all(["XAUUSD","EURUSD"].map(async s=>{
+ const results=await Promise.all(MARKETS.map(async s=>{
   try{
    const at=Date.now(),deadline=at+30000;
    const [m5,m15,h1]=await Promise.all(["M5","M15","H1"].map(tf=>syncSessionHistory({sql,read,scope:{account:a.provider_id,server:a.expected_server,symbol:s},tf,asOf:at,deadline})));
@@ -67,6 +101,7 @@ async function run(c,slot){
    return {diagnostic,plan,symbol:s};
   }catch{return {diagnostic:{symbol:s,status:"HISTORY_OR_SPEC_UNAVAILABLE"}};}
  }));
+ report.markets=await inspectedMarkets;
  const diagnostics=results.map(x=>x.diagnostic);
  const plans=results.filter(x=>x.plan).sort((a,b)=>b.plan.score-a.plan.score);
  if(!entryReady)return {...report,status:!audit.report.flat?audit.report.status:book!=="RECONCILED"?book:"ACCOUNT_APPROVAL_NOT_VALID_AT_025",history:diagnostics};
@@ -100,6 +135,6 @@ export default {async fetch(request){
   try{r=await run(c,slot);}catch{r={status:"EXECUTOR_DB_OR_RUNTIME_ERROR",orders_sent:0};}
   await db(c,"UPDATE sentinel_demo_exec.cycles SET status=$2,payload=$3::jsonb WHERE slot=$1 AND status='RUNNING'",[iso(slot),r.status,JSON.stringify(r)]);
  }catch{r={status:"EXECUTOR_DB_OR_RUNTIME_ERROR",orders_sent:0};}
- console.info(JSON.stringify({event:"SENTINEL_META_DEMO",...r}));
+ console.info(JSON.stringify({event:"SENTINEL_META_DEMO",status:r.status,orders_sent:r.orders_sent,reconciliation:r.reconciliation}));
  return Response.json(r,r.status==="EXECUTOR_DB_OR_RUNTIME_ERROR"?{status:503}:{});
 }};
