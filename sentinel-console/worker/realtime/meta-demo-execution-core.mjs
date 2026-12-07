@@ -14,10 +14,29 @@ export function verifiedDemoIdentity(a,roster,detail){
 export function identity(a,roster,detail,now){return approved(a,now)&&verifiedDemoIdentity(a,roster,detail);}
 export function tickOK(t,s,now){return t?.symbol===s&&t.broker_clock_verified===true&&Number.isSafeInteger(t.source_at)&&now>=t.source_at&&now-t.source_at<=10000&&n(t.bid)>0&&n(t.ask)>t.bid;}
 export function contractOK(s,symbol){return s?.specSource==="broker"&&(s.name===undefined||s.name===symbol)&&s.tickValueCurrency?.source==="wire"&&s.tickValueCurrency?.code==="EUR"&&[s.tickSize,s.tickValueAccount,s.point,s.volumeMin,s.volumeStep,s.volumeMax].every(x=>n(x)>0)&&s.volumeMax>=s.volumeMin&&Number.isInteger(s.stopLevel)&&s.stopLevel>=0&&Number.isInteger(s.freezeLevel)&&s.freezeLevel>=0&&Number.isInteger(s.digits)&&s.digits>=0&&s.digits<=10;}
+const PERIODS=Object.freeze({M1:60000,M5:300000,M15:900000,H1:3600000,H4:14400000});
+export function signalWindow(plan,now){
+ const timeframe=plan?.timeframe??"M5",period=PERIODS[timeframe],bar=Date.parse(plan?.signal);
+ if(!period||!Number.isSafeInteger(bar)||bar%period!==0)return {reason:"SIGNAL_TIMEFRAME_OR_GRID",timeframe};
+ const close=bar+period,expiry=close+Math.min(period,PERIODS.M5);
+ if(now<close||now>=expiry)return {reason:"SIGNAL_EXPIRED",timeframe};
+ return {timeframe,bar,close,expiry};
+}
+export function marginEvidence(proof,accountId,request,price,freeMargin,risk,now){
+ if(!Number.isFinite(freeMargin)||freeMargin<=0)return {reason:"FREE_MARGIN_UNVERIFIED"};
+ if(proof?.source!=="MT5_ORDER_CALC_MARGIN"||proof?.account_id!==accountId||
+  proof.currency!=="EUR"||proof.symbol!==request.symbol||proof.side!==request.side||proof.volume!==request.volume||
+  proof.price!==price||!Number.isSafeInteger(proof.observed_at)||proof.observed_at>now||now-proof.observed_at>10000||
+  !Number.isFinite(proof.required_eur)||proof.required_eur<=0)return {reason:"BROKER_MARGIN_UNVERIFIED"};
+ if(freeMargin<proof.required_eur+risk)return {reason:"INSUFFICIENT_FREE_MARGIN"};
+ return {required_eur:proof.required_eur};
+}
+const contractKeys=["specSource","name","tickSize","tickValueAccount","point","volumeMin","volumeStep","volumeMax","stopLevel","freezeLevel","digits"];
+export const executionPriceEvidence=(t,s)=>[t.bid,t.ask,...contractKeys.map(k=>s[k]),s.tickValueCurrency?.code,s.tickValueCurrency?.source];
 export function requestFor(plan,symbol,tick,spec,equity,riskPct,now){
  const fail=reason=>({ok:false,reason});
  if(!SYMBOLS.includes(symbol)||!plan||![-1,1].includes(plan.side)||!tickOK(tick,symbol,now)||!contractOK(spec,symbol)||!(n(equity)>0)||!(Number(riskPct)>0&&Number(riskPct)<=0.25))return fail("UNVERIFIED_INPUT");
- const bar=Date.parse(plan.signal);if(!Number.isFinite(bar)||now<bar+300000||now-bar-300000>=300000)return fail("SIGNAL_EXPIRED");
+ const timing=signalWindow(plan,now);if(timing.reason)return fail(timing.reason);
  if(!(n(plan.atr)>0)||!(n(plan.stop)>0)||!(n(plan.target)>0)||!(n(plan.reference)>0))return fail("STRUCTURAL_TARGET_REQUIRED");
  const side=plan.side,entry=side===1?tick.ask:tick.bid,trigger=side===1?tick.bid:tick.ask,d=side*(entry-plan.stop),spread=tick.ask-tick.bid,min=Math.max(spec.stopLevel,spec.freezeLevel)*spec.point;
  if(Math.abs(entry-plan.reference)>.5*plan.atr||!(d>0)||spread>.25*d||side*(trigger-plan.stop)<=min||side*(plan.target-trigger)<=min||side*(plan.target-entry)<1.2*d)return fail("STRUCTURE_PRICE_OR_STOP_CONFLICT");

@@ -25,7 +25,7 @@ export function setup(m5,m15,h1,spec,slot,riskPct,equity){
  const target=side*(level-last.c)>=1.5*dist?level:null;
  const risk=equity*riskPct/100,volume=Math.floor((risk/(dist+cost)*tick/value)/step+1e-10)*step;
  if(!ok(volume)||volume<min||volume<=0)return null;
- return {strategy:"MTF_STRUCTURE_PULLBACK_V1",side,signal:iso(last.t),entry_at:iso(Math.ceil((slot+M)/F)*F),reference:last.c,stop,target,atr:atr5,tick,tick_value_eur:value,volume,spread_proxy_bps:bps,cost_price_proxy:cost,risk_budget_eur:risk,estimated_stop_risk_eur:(dist+cost)/tick*value*volume,max_bars:12,score:Math.abs(h.c-trend)/atr5,reason:"H1 trend + M15 alignment + M5 pullback reclaim",execution_enabled:false,costs:"SPREAD_PROXY_PLUS_2_TICKS_NOT_BROKER_COMMISSION_OR_FINANCING"};
+ return {strategy:"MTF_STRUCTURE_PULLBACK_V1",timeframe:"M5",side,signal:iso(last.t),entry_at:iso(Math.ceil((slot+M)/F)*F),reference:last.c,stop,target,atr:atr5,tick,tick_value_eur:value,volume,spread_proxy_bps:bps,cost_price_proxy:cost,risk_budget_eur:risk,estimated_stop_risk_eur:(dist+cost)/tick*value*volume,max_bars:12,score:Math.abs(h.c-trend)/atr5,reason:"H1 trend + M15 alignment + M5 pullback reclaim",execution_enabled:false,costs:"SPREAD_PROXY_PLUS_2_TICKS_NOT_BROKER_COMMISSION_OR_FINANCING"};
 }
 export function replay(plan,bars,now){
  const t=Date.parse(plan.entry_at),map=new Map(bars.map(x=>[x.t,x])),first=map.get(t);

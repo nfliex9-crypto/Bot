@@ -93,7 +93,7 @@ async function loadGateway(sql){
   status:"DRY_RUN_ONLY",execution_enabled:false,
   cycles:cycles.map(x=>({at:stamp(x.slot),status:code(x.status),reconciliation:code(x.reconciliation),
    broker:x.broker?.account_verified===true&&x.broker.server==="MetaQuotes-Demo"?{
-    currency:clean(x.broker.currency,4),balance:num(x.broker.balance),equity:num(x.broker.equity),
+    currency:clean(x.broker.currency,4),balance:num(x.broker.balance),equity:num(x.broker.equity),free_margin:num(x.broker.free_margin),
     margin_mode:clean(x.broker.margin_mode,12),at:stamp(x.broker.observed_at)}:null,
    markets:(Array.isArray(x.markets)?x.markets:[]).filter(y=>SYMBOLS.has(y.symbol)).slice(0,2).map(y=>({
     symbol:y.symbol,contract_verified:y.contract_verified===true,quote_status:code(y.quote?.status),
@@ -191,15 +191,18 @@ async function handler(req,res){
  const selected=verified.length?verified:extra===null?bars:extra;
  const chartSource=verified.length?"SCOPED_SESSION_HISTORY":extra===null?"BRAIN_CANDLES":"BROKER_MARKET_CACHE";
  const data=selected.slice().reverse().map(b=>({at:stamp(b.bar_time),o:num(b.open),h:num(b.high),l:num(b.low),c:num(b.close)})).filter(b=>b.at&&[b.o,b.h,b.l,b.c].every(v=>v!==null&&v>0)&&b.h>=Math.max(b.o,b.c)&&b.l<=Math.min(b.o,b.c));
- const [minute_research,meta,gateway,broker,comparisons,research_ops,readiness]=await Promise.all([
+ const [minute_research,meta,gateway,broker,comparisons,research_ops,readiness,journal,halt]=await Promise.all([
   researchView(sql),loadMeta(sql).catch(()=>null),loadGateway(sql).catch(()=>null),
   loadBroker(sql,id).catch(()=>null),loadComparisons(sql).catch(()=>null),researchOperations(sql).catch(()=>null),
   sql`SELECT enabled,daily_loss_pct,max_trades,peak_equity,cutover_ready,account_approved,risk_pct,utc_equity_verified,
-    current_calendar_revisions,cost_policies,strategy_approvals FROM sentinel_gateway_v2.dashboard_readiness`.then(rows=>rows[0]??null).catch(()=>null)
+    current_calendar_revisions,cost_policies,strategy_approvals FROM sentinel_gateway_v2.dashboard_readiness`.then(rows=>rows[0]??null).catch(()=>null),
+  sql`SELECT event_at,symbol,strategy,status,mode,source FROM sentinel_gateway_v2.dashboard_journal ORDER BY event_at DESC LIMIT 50`.catch(()=>[]),
+  sql`SELECT emergency_halt FROM sentinel_gateway_v2.dashboard_halt`.then(rows=>rows[0]?.emergency_halt??null).catch(()=>null)
  ]);
  const intelligence=intelligenceView(r,meta,comparisons,broker,gateway);
 
- return send(res,200,{ok:true,minute_research,meta_v151:meta,broker,gateway,intelligence,research_ops,readiness,as_of:new Date().toISOString(),trader_at:stamp(a[0].observed_at),shadow_at:stamp(s?.observed_at),shadow_status:clean(s?.status),scope:"DEMO_READ_ONLY",execution_enabled:false,candidates:rows.map(candidate),counts:counts.map(x=>({status:clean(x.status,64),n:num(x.n)})),truncated:counts.reduce((sum,x)=>sum+Number(x.n),0)>rows.length,radar:r,market_memory:pooled.markets.map(m=>({...m,observed_at:seen.get(m.symbol)?.observed_at||null})),reconciliation:evidence,lifecycle,v11,smart_market:smart,versions:{target:"V11",native:"V11_OFFLINE_TESTED",cloud_lifecycle:v11?"V11_SHADOW_EVIDENCE":"PENDING_V11_SHADOW_CYCLE",execution:"GATEWAY_V2_DRY_RUN_ONLY",interface:"NEXUS"},quotes:quoteRows,cache:obs[0]?.market_cache?{status:clean(obs[0].market_cache.status,60),received:num(obs[0].market_cache.received),inserted:num(obs[0].market_cache.inserted)}:null,papers:papers.map(x=>({title:clean(x.title,240),topic:clean(x.topic,60),year:num(x.published_year),doi:/^10\.\d{4,9}\/[A-Za-z0-9._;()/:+-]{3,190}$/i.test(x.doi||"")?x.doi:null,at:stamp(x.last_seen_at)})),learnings:learn.map(x=>({symbol:clean(x.symbol,24),tf:clean(x.timeframe,8),bars:num(x.candle_count),reward:num(x.reward_points),at:stamp(x.generated_at)})),chart:{symbol,tf,source:chartSource,bars:data}});
+ return send(res,200,{ok:true,minute_research,meta_v151:meta,broker,gateway,intelligence,research_ops,readiness,emergency_halt:halt,
+  journal:journal.map(x=>({at:stamp(x.event_at),symbol:clean(x.symbol,24),strategy:clean(x.strategy,100),status:code(x.status),mode:code(x.mode),source:code(x.source)})),as_of:new Date().toISOString(),trader_at:stamp(a[0].observed_at),shadow_at:stamp(s?.observed_at),shadow_status:clean(s?.status),scope:"DEMO_READ_ONLY",execution_enabled:false,candidates:rows.map(candidate),counts:counts.map(x=>({status:clean(x.status,64),n:num(x.n)})),truncated:counts.reduce((sum,x)=>sum+Number(x.n),0)>rows.length,radar:r,market_memory:pooled.markets.map(m=>({...m,observed_at:seen.get(m.symbol)?.observed_at||null})),reconciliation:evidence,lifecycle,v11,smart_market:smart,versions:{target:"V11",native:"V11_OFFLINE_TESTED",cloud_lifecycle:v11?"V11_SHADOW_EVIDENCE":"PENDING_V11_SHADOW_CYCLE",execution:"GATEWAY_V2_DRY_RUN_ONLY",interface:"NEXUS"},quotes:quoteRows,cache:obs[0]?.market_cache?{status:clean(obs[0].market_cache.status,60),received:num(obs[0].market_cache.received),inserted:num(obs[0].market_cache.inserted)}:null,papers:papers.map(x=>({title:clean(x.title,240),topic:clean(x.topic,60),year:num(x.published_year),doi:/^10\.\d{4,9}\/[A-Za-z0-9._;()/:+-]{3,190}$/i.test(x.doi||"")?x.doi:null,at:stamp(x.last_seen_at)})),learnings:learn.map(x=>({symbol:clean(x.symbol,24),tf:clean(x.timeframe,8),bars:num(x.candle_count),reward:num(x.reward_points),at:stamp(x.generated_at)})),chart:{symbol,tf,source:chartSource,bars:data}});
  }catch(_){return send(res,503,{ok:false,error:"NEXUS_DATA_UNAVAILABLE"})}
 }
 module.exports=handler;module.exports._test={allowed,candidate,radar,num,clean,labView,demoContext,metaSnapshot,intelligenceView,loadGateway,loadBroker};

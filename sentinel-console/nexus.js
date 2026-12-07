@@ -138,6 +138,9 @@ function renderResearchOperations(){
 function renderGateway(){
  const g=S.n.gateway,panel=evidencePanel("gatewayEvidence","trades","Gateway V2",g?.status||"DATA_UNAVAILABLE");
  const r=S.n.readiness;
+ if(S.n.emergency_halt===true)panel.append(mk("p","warn-text","Emergency halt active. Order submission is disabled."));
+ evidenceTable(panel,"Evidence journal",["UTC","Market","Strategy","Status","Mode","Source"],
+  list(S.n.journal).slice(0,20).map(x=>[date(x.at),x.symbol,x.strategy,short(x.status),short(x.mode),short(x.source)]));
  if(r)evidenceTable(panel,"Admission requirements",["Account approval","UTC equity","Current calendar revisions","Costs","Approved strategies","Cutover"],
   [[r.account_approved?"Valid":"Blocked",r.utc_equity_verified?"Verified":"Missing",integer(r.current_calendar_revisions),
     integer(r.cost_policies),integer(r.strategy_approvals),r.cutover_ready?"Ready":"Blocked"]]);
@@ -147,8 +150,8 @@ function renderGateway(){
  evidenceTable(panel,"Gateway net by currency",["CCY","Closed","Net"],list(g.totals).map(x=>[x.currency,integer(x.n),val(x.net)]));
  evidenceTable(panel,"Executor cycles",["UTC","Status","Reconciliation"],list(g.cycles).map(x=>[date(x.at),short(x.status),short(x.reconciliation)]));
  const broker=list(g.cycles).find(x=>x.broker)?.broker;
- if(broker)evidenceTable(panel,"Verified MetaQuotes Demo",["Observed UTC","Balance","Equity","Currency","Margin model"],
-  [[date(broker.at),fmt(broker.balance),fmt(broker.equity),broker.currency,short(broker.margin_mode)]]);
+ if(broker)evidenceTable(panel,"Verified MetaQuotes Demo",["Observed UTC","Balance","Equity","Free margin","Currency","Margin model"],
+  [[date(broker.at),fmt(broker.balance),fmt(broker.equity),fmt(broker.free_margin),broker.currency,short(broker.margin_mode)]]);
  const cycle=list(g.cycles).find(x=>list(x.markets).length);
  if(cycle)evidenceTable(panel,"Broker market evidence",["Market","Bid","Ask","Quote status","Quote UTC","M5 bars","History status"],
   cycle.markets.map(x=>[x.symbol,fmt(x.bid,5),fmt(x.ask,5),short(x.quote_status),date(x.at),integer(x.closed_bars),short(x.candle_status)]));

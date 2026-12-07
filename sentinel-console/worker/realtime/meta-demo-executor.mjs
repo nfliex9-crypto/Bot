@@ -130,6 +130,7 @@ async function run(c,slot,evidenceOnly=false){
  const brokerRecord=(Array.isArray(roster)?roster:roster.accounts).find(x=>x.id===a.provider_id);
  report.broker={server:"MetaQuotes-Demo",currency:account.account.currency,
   balance:Number.isFinite(account.account.balance)?account.account.balance:null,equity:account.account.equity,
+  free_margin:Number.isFinite(account.account.freeMargin)?account.account.freeMargin:null,
   margin_mode:["hedging","netting","exchange"].includes(brokerRecord.marginMode)?brokerRecord.marginMode:null,
   account_verified:true,observed_at:iso(Date.now())};
  if(evidenceOnly)return {...report,...await inspectActivationEvidence(read,token,a.provider_id,Date.now())};
