@@ -8,3 +8,31 @@ test('research always prioritizes both exact broker symbols and rotates the rema
  assert.deepEqual(selectMarkets(catalog,30*60000),['XAUUSD','EURUSD','AUDUSD']);
  assert.deepEqual(selectMarkets([...catalog,'XAUUSD'],0),['EURUSD','GBPUSD']);
 });
+
+test('research MTF cache only appends complete exact broker bars',async()=>{
+ const {collectHigherPage}=await import('../worker/realtime/meta-forex-existing-minute.mjs');
+ const slot=Date.parse('2026-12-07T08:30:00Z'),period=15*60000;
+ let cached=0,calls=0;
+ const sql=async(q,p)=>{
+  if(q.startsWith('SELECT'))return [{n:cached}];
+  const rows=JSON.parse(p[0]);cached+=rows.length;return rows;
+ };
+ const read=async(symbol,tf,from,to)=>{
+  calls++;assert.equal(to,slot-1);
+  return {coverage:'complete',candles:[from,from+period].map(t=>({timestamp:t,open:100,high:101,low:99,close:100}))};
+ };
+ assert.equal((await collectHigherPage(sql,read,'fixture-demo','XAUUSD','M15',slot,()=>slot+15)).stored,2);
+ assert.equal((await collectHigherPage(sql,read,'fixture-demo','XAUUSD','M15',slot,()=>slot+15)).status,'RESEARCH_CACHE_CURRENT');
+ assert.equal(calls,1);
+ cached=0;
+ const gap=await collectHigherPage(sql,async()=>({coverage:'complete',candles:[]}),'fixture-demo','XAUUSD','M15',slot,()=>slot+15);
+ assert.equal(gap.status,'MISSING_CLOSED_BARS');
+ assert.equal(gap.stored,0);
+ assert.equal(cached,0);
+});
+
+test('rotating research retains a bounded pending market for forward resolution',()=>{
+ const catalog=['XAUUSD','EURUSD','GBPUSD','AUDUSD','USDJPY'];
+ assert.deepEqual(selectMarkets(catalog,0,['AUDUSD','USDJPY']),['XAUUSD','EURUSD','AUDUSD','GBPUSD']);
+ assert.deepEqual(selectMarkets(catalog,0,['GBPUSD','USDJPY']),['XAUUSD','EURUSD','GBPUSD']);
+});

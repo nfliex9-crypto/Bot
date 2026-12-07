@@ -1,14 +1,16 @@
 import crypto from "node:crypto";
-import {expectedWeekend} from "./phase-a-history.mjs";
+import {CONFIG,expectedWeekend,inspectPage,cacheRows} from "./phase-a-history.mjs";
 import stream from "./broker-ticks.cjs";
 const MIN=60000, NAME="sentinel-learning-minute", clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const priority=["XAUUSD","EURUSD"], rotating=["GBPUSD","AUDUSD","USDCAD","USDCHF","USDJPY","EURGBP","XAGUSD","NAS100","US500","US30","GER40"];
 const iso=t=>new Date(t).toISOString();
 const finite=x=>typeof x==="number"&&Number.isFinite(x);
-export function selectMarkets(names,slot){
+export function selectMarkets(names,slot,pending=[]){
  const exact=s=>Array.isArray(names)&&names.filter(n=>n===s).length===1;
  const others=rotating.filter(exact), offset=others.length?Math.floor(slot/(30*MIN))%others.length:0;
- return [...priority.filter(exact),...Array.from({length:Math.min(1,others.length)},(_,i)=>others[(offset+i)%others.length])];
+ const followup=pending.find(symbol=>others.includes(symbol));
+ const rotated=others[offset];
+ return [...new Set([...priority.filter(exact),...[followup,rotated].filter(Boolean)])];
 }
 export function normalize(raw,slot){
  if(!raw||raw.coverage!=="complete"||raw.truncated===true||(raw.timeBasis&&!/^utc$/i.test(raw.timeBasis))||!Array.isArray(raw.candles)||raw.candles.length>40)return [];
@@ -110,6 +112,18 @@ async function auditMarket(token,id,symbol,currency,slot){
  return result;
 }
 
+// Keep the existing research-only MTF cache current using actual closed broker pages.
+export async function collectHigherPage(query,read,account,symbol,timeframe,slot,clock=Date.now){
+ const period=CONFIG[timeframe].period,end=Math.floor(slot/period)*period;
+ const count=Math.max(1,30*MIN/period),from=end-count*period;
+ const [known]=await query("SELECT count(*)::int AS n FROM sentinel_stream.meta_higher_bars WHERE symbol=$1 AND timeframe=$2 AND bar_time>=$3 AND bar_time<$4",[symbol,timeframe,iso(from),iso(end)]);
+ if(known?.n===count)return {timeframe,status:"RESEARCH_CACHE_CURRENT",stored:0};
+ const page=inspectPage(await read(symbol,timeframe,from,end-1),timeframe,from,end,slot);
+ if(!page.ok)return {timeframe,status:page.reason,stored:0};
+ const rows=cacheRows(symbol,timeframe,page,clock());
+ const written=await query("INSERT INTO sentinel_stream.meta_research_higher_cache(account_id,symbol,timeframe,bar_time,open,high,low,close,fetched_at) SELECT a.provider_id,x.symbol,x.timeframe,x.bar_time,x.open,x.high,x.low,x.close,x.fetched_at FROM jsonb_to_recordset($1::jsonb) AS x(symbol text,timeframe text,bar_time timestamptz,open numeric,high numeric,low numeric,close numeric,fetched_at timestamptz) JOIN sentinel_stream.meta_account_binding a ON a.id=1 AND a.server='MetaQuotes-Demo' AND a.provider_id=$2 ON CONFLICT(account_id,symbol,timeframe,bar_time) DO NOTHING RETURNING bar_time",[JSON.stringify(rows),account]);
+ return {timeframe,status:"RESEARCH_PAGE_VERIFIED",stored:written.length};
+}
 async function run(slot){
  const slotIso=iso(slot);
  const claim=await sql("INSERT INTO sentinel_stream.meta_m1_cycles(slot,status) VALUES($1,'RUNNING') ON CONFLICT DO NOTHING RETURNING slot",[slotIso]);
@@ -124,7 +138,9 @@ async function run(slot){
   const accountRead=broker(token,"/v1/accounts/"+id).then(account=>({account,observedAt:Date.now()}));
   const [{account:a,observedAt},cat]=await Promise.all([accountRead,broker(token,"/v1/accounts/"+id+"/symbols")]);
   if(a?.id!==id||a.broker!=="mt5"||a.isDemo!==true||a.status!=="online"||a.account?.accountType!=="demo"||a.server!=="MetaQuotes-Demo")throw Error("DEMO_NOT_VERIFIED");
-  const catalog=Array.isArray(cat)?cat:cat?.symbols; if(!Array.isArray(catalog))throw Error("CATALOG_INVALID"); const symbols=selectMarkets(catalog,slot); const approved=[...priority,...rotating]; const listed=catalog.filter(x=>typeof x==="string"&&approved.some(s=>x.toUpperCase()===s||x.toUpperCase().startsWith(s+"."))).slice(0,40);
+  const catalog=Array.isArray(cat)?cat:cat?.symbols; if(!Array.isArray(catalog))throw Error("CATALOG_INVALID");
+  const pending=await sql("SELECT symbol FROM (SELECT symbol,entry_at AS due FROM sentinel_stream.meta_lab_trials WHERE status='PENDING' AND entry_at>=$1::timestamptz-interval '60 minutes' AND entry_at<$1 UNION ALL SELECT symbol,target AS due FROM sentinel_stream.meta_forecasts WHERE status='PENDING' AND target>=$1::timestamptz-interval '60 minutes' AND target<$1) x GROUP BY symbol ORDER BY min(due),symbol LIMIT 16",[slotIso]);
+  const symbols=selectMarkets(catalog,slot,pending.map(x=>x.symbol)); const approved=[...priority,...rotating]; const listed=catalog.filter(x=>typeof x==="string"&&approved.some(s=>x.toUpperCase()===s||x.toUpperCase().startsWith(s+"."))).slice(0,40);
   const states=await sql("SELECT symbol,model FROM sentinel_stream.meta_m1_state WHERE symbol=ANY($1::text[])",["{"+symbols.join(",")+"}"]);
   const models=Object.fromEntries(states.map(x=>[x.symbol,typeof x.model==="string"?JSON.parse(x.model):x.model]));
   const results=await Promise.all(symbols.map(async symbol=>{
@@ -158,10 +174,17 @@ async function run(slot){
     return {symbol,status:"M1_READY",contract,closed_bars:bars.length,new_bars:r.observations.length,samples:r.model.n,latest_bar:iso(bars.at(-1).time),age_ms:slot-bars.at(-1).time-MIN,prospective,parity:parity_status};
    }catch(e){return {symbol,status:e?.message==="RATE_LIMITED"?"RATE_LIMITED":"READ_OR_STORAGE_FAILED"}}
   }));
+  const marketReader=(symbol,timeframe,from,to)=>broker(token,"/v1/accounts/"+id+"/candles",{symbol,timeframe,from:iso(from),to:iso(to)});
+  const higher=await Promise.all(results.filter(x=>priority.includes(x.symbol)).map(async x=>({
+   symbol:x.symbol,pages:await Promise.all(["M5","M15","H1"].map(async timeframe=>{
+    try{return await collectHigherPage(sql,marketReader,id,x.symbol,timeframe,slot);}
+    catch{return {timeframe,status:"HIGHER_TIMEFRAME_READ_OR_STORAGE_FAILED",stored:0};}
+   }))
+  })));
   const boundary=observedAt%86400000<5*MIN&&a.account.currency==="EUR"&&finite(a.account.equity)&&a.account.equity>0
    ?{server:"MetaQuotes-Demo",currency:"EUR",equity:a.account.equity,observed_at:iso(observedAt),source:"PINNED_TICKERALL_ACCOUNT",execution_enabled:false}:null;
   report={status:results.some(x=>x.status==="M1_READY")?"LEARNING_ACTIVE":expectedWeekend(slot)||"DATA_BLOCKED",
-   rows:results,boundary_equity:boundary,catalog_size:catalog.length,forex_catalog:listed,server:"MetaQuotes-Demo",
+   rows:results,higher_timeframes:higher,boundary_equity:boundary,catalog_size:catalog.length,forex_catalog:listed,server:"MetaQuotes-Demo",
    execution_enabled:false,orders_sent:0};
  }catch(e){report.reason=/^[A-Z_]{1,60}$/.test(e?.message)?e.message:"RESEARCH_FAILED";}
  await sql("UPDATE sentinel_stream.meta_m1_cycles SET status=$2,payload=$3::jsonb,finished_at=now() WHERE slot=$1",[slotIso,report.status,JSON.stringify(report)]);
