@@ -31,7 +31,7 @@ function simulate(bars,i,sig,tf,quotes,segmentEnd){
    const grossR=sig.side*(price-entry.open)/dist;
    const a=spreadBefore(bars,i+1,quotes,entry.time,period),z=spreadBefore(bars,j,quotes,b.time,period);
    const cost=a===null||z===null?null:(a+z)/(2*dist);
-   return {status:"RESOLVED",resume:b.time+period,grossR,proxyR:cost===null?null:grossR-cost,stressR:cost===null?null:grossR-1.5*cost,ambiguous:sh&&th,regime:sig.regime};
+   return {status:"RESOLVED",resume:b.time+period,side:sig.side,grossR,proxyR:cost===null?null:grossR-cost,stressR:cost===null?null:grossR-1.5*cost,ambiguous:sh&&th,regime:sig.regime};
   }
  }
  throw Error("INVALID_HOLD");
@@ -57,7 +57,10 @@ function evaluate(bars,context,quotes,{tf,contextTf,start,end}){
    if(trade.status==="RESOLVED")z.trades.push(trade);else if(trade.status==="UNRESOLVED")z.unresolved++;else z.missing++;
   }
  }
- const families=Object.fromEntries(FAMILIES.map(f=>[f,Object.fromEntries(names.map((name,i)=>{const x=slots[f][i];return [name,{signals:x.signals,busy:x.busy,unresolved:x.unresolved,missing:x.missing,regimes:x.regimes,gross:summary(x.trades,"grossR"),proxy:summary(x.trades,"proxyR"),stress:summary(x.trades,"stressR")}]}))]));
+ const families=Object.fromEntries(FAMILIES.map(f=>[f,Object.fromEntries(names.map((name,i)=>{const x=slots[f][i];return [name,{signals:x.signals,busy:x.busy,unresolved:x.unresolved,missing:x.missing,regimes:x.regimes,gross:summary(x.trades,"grossR"),proxy:summary(x.trades,"proxyR"),stress:summary(x.trades,"stressR"),directions:{
+  long:summary(x.trades.filter(t=>t.side===1),"grossR"),
+  short:summary(x.trades.filter(t=>t.side===-1),"grossR")
+ }}]}))]));
  return {tf,contextTf,eligible,skipped,period:{start:new Date(start).toISOString(),train_end:new Date(cut1).toISOString(),validation_end:new Date(cut2).toISOString(),end:new Date(end).toISOString()},families,costs:"OBSERVED_SPREAD_PROXY_ONLY_COMMISSION_SLIPPAGE_UNVERIFIED",selection:"FIXED_RULES_NO_HOLDOUT_OPTIMIZATION",execution_enabled:false,auto_promotion:false};
 }
 module.exports={evaluate,simulate,spreadBefore};

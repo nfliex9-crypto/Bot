@@ -1,0 +1,1066 @@
+{
+  "protocol": "FIXED_CHRONOLOGICAL_60_20_20_DISJOINT_HOLDOUTS",
+  "source": "PINNED_TICKERALL_METAQUOTES_DEMO",
+  "classification": "PREVIOUSLY_OBSERVED_RETROSPECTIVE",
+  "measured_net_available": false,
+  "preregistered_forward_trials_changed": false,
+  "execution_enabled": false,
+  "results": [
+    {
+      "symbol": "XAUUSD",
+      "m1_rows": 1361,
+      "source_sha256": "95c79cf5c465c4ec4a62d14df1fcc41787a97d8c0884fb6b846f8e429d561984",
+      "results": [
+        {
+          "horizon": "scalping",
+          "tf": "M1",
+          "contextTf": "M5",
+          "bars": 1361,
+          "context_bars": 271,
+          "status": "RETROSPECTIVE_ONLY",
+          "folds": [
+            {
+              "period": {
+                "start": "2026-12-03T20:30:00.000Z",
+                "train_end": "2026-12-04T04:36:00.000Z",
+                "validation_end": "2026-12-04T07:18:00.000Z",
+                "end": "2026-12-04T10:00:00.000Z"
+              },
+              "eligible": 395,
+              "skipped": 293,
+              "costs": "OBSERVED_SPREAD_PROXY_ONLY_COMMISSION_SLIPPAGE_UNVERIFIED",
+              "families": {
+                "trend_pullback": {
+                  "overall": {
+                    "trades": 1,
+                    "gross_sum_r": 2,
+                    "gross_expectancy_r": 2,
+                    "gross_drawdown_r": 0,
+                    "gross_profit_factor": null
+                  },
+                  "long": {
+                    "trades": 0,
+                    "gross_sum_r": null,
+                    "gross_expectancy_r": null,
+                    "gross_drawdown_r": null,
+                    "gross_profit_factor": null
+                  },
+                  "short": {
+                    "trades": 1,
+                    "gross_sum_r": 2,
+                    "gross_expectancy_r": 2,
+                    "gross_drawdown_r": 0,
+                    "gross_profit_factor": null
+                  }
+                },
+                "donchian_breakout": {
+                  "overall": {
+                    "trades": 3,
+                    "gross_sum_r": -3,
+                    "gross_expectancy_r": -1,
+                    "gross_drawdown_r": 3,
+                    "gross_profit_factor": 0
+                  },
+                  "long": {
+                    "trades": 0,
+                    "gross_sum_r": null,
+                    "gross_expectancy_r": null,
+                    "gross_drawdown_r": null,
+                    "gross_profit_factor": null
+                  },
+                  "short": {
+                    "trades": 3,
+                    "gross_sum_r": -3,
+                    "gross_expectancy_r": -1,
+                    "gross_drawdown_r": 3,
+                    "gross_profit_factor": 0
+                  }
+                },
+                "range_sweep_reclaim": {
+                  "overall": {
+                    "trades": 3,
+                    "gross_sum_r": -3,
+                    "gross_expectancy_r": -1,
+                    "gross_drawdown_r": 3,
+                    "gross_profit_factor": 0
+                  },
+                  "long": {
+                    "trades": 0,
+                    "gross_sum_r": null,
+                    "gross_expectancy_r": null,
+                    "gross_drawdown_r": null,
+                    "gross_profit_factor": null
+                  },
+                  "short": {
+                    "trades": 3,
+                    "gross_sum_r": -3,
+                    "gross_expectancy_r": -1,
+                    "gross_drawdown_r": 3,
+                    "gross_profit_factor": 0
+                  }
+                }
+              }
+            },
+            {
+              "period": {
+                "start": "2026-12-03T20:30:00.000Z",
+                "train_end": "2026-12-04T07:18:00.000Z",
+                "validation_end": "2026-12-04T10:54:00.000Z",
+                "end": "2026-12-04T14:30:00.000Z"
+              },
+              "eligible": 665,
+              "skipped": 293,
+              "costs": "OBSERVED_SPREAD_PROXY_ONLY_COMMISSION_SLIPPAGE_UNVERIFIED",
+              "families": {
+                "trend_pullback": {
+                  "overall": {
+                    "trades": 1,
+                    "gross_sum_r": -1,
+                    "gross_expectancy_r": -1,
+                    "gross_drawdown_r": 1,
+                    "gross_profit_factor": 0
+                  },
+                  "long": {
+                    "trades": 0,
+                    "gross_sum_r": null,
+                    "gross_expectancy_r": null,
+                    "gross_drawdown_r": null,
+                    "gross_profit_factor": null
+                  },
+                  "short": {
+                    "trades": 1,
+                    "gross_sum_r": -1,
+                    "gross_expectancy_r": -1,
+                    "gross_drawdown_r": 1,
+                    "gross_profit_factor": 0
+                  }
+                },
+                "donchian_breakout": {
+                  "overall": {
+                    "trades": 1,
+                    "gross_sum_r": -1,
+                    "gross_expectancy_r": -1,
+                    "gross_drawdown_r": 1,
+                    "gross_profit_factor": 0
+                  },
+                  "long": {
+                    "trades": 1,
+                    "gross_sum_r": -1,
+                    "gross_expectancy_r": -1,
+                    "gross_drawdown_r": 1,
+                    "gross_profit_factor": 0
+                  },
+                  "short": {
+                    "trades": 0,
+                    "gross_sum_r": null,
+                    "gross_expectancy_r": null,
+                    "gross_drawdown_r": null,
+                    "gross_profit_factor": null
+                  }
+                },
+                "range_sweep_reclaim": {
+                  "overall": {
+                    "trades": 3,
+                    "gross_sum_r": -3,
+                    "gross_expectancy_r": -1,
+                    "gross_drawdown_r": 3,
+                    "gross_profit_factor": 0
+                  },
+                  "long": {
+                    "trades": 3,
+                    "gross_sum_r": -3,
+                    "gross_expectancy_r": -1,
+                    "gross_drawdown_r": 3,
+                    "gross_profit_factor": 0
+                  },
+                  "short": {
+                    "trades": 0,
+                    "gross_sum_r": null,
+                    "gross_expectancy_r": null,
+                    "gross_drawdown_r": null,
+                    "gross_profit_factor": null
+                  }
+                }
+              }
+            },
+            {
+              "period": {
+                "start": "2026-12-03T20:30:00.000Z",
+                "train_end": "2026-12-04T11:12:00.000Z",
+                "validation_end": "2026-12-04T16:06:00.000Z",
+                "end": "2026-12-04T21:00:00.000Z"
+              },
+              "eligible": 1055,
+              "skipped": 293,
+              "costs": "OBSERVED_SPREAD_PROXY_ONLY_COMMISSION_SLIPPAGE_UNVERIFIED",
+              "families": {
+                "trend_pullback": {
+                  "overall": {
+                    "trades": 1,
+                    "gross_sum_r": 2,
+                    "gross_expectancy_r": 2,
+                    "gross_drawdown_r": 0,
+                    "gross_profit_factor": null
+                  },
+                  "long": {
+                    "trades": 1,
+                    "gross_sum_r": 2,
+                    "gross_expectancy_r": 2,
+                    "gross_drawdown_r": 0,
+                    "gross_profit_factor": null
+                  },
+                  "short": {
+                    "trades": 0,
+                    "gross_sum_r": null,
+                    "gross_expectancy_r": null,
+                    "gross_drawdown_r": null,
+                    "gross_profit_factor": null
+                  }
+                },
+                "donchian_breakout": {
+                  "overall": {
+                    "trades": 8,
+                    "gross_sum_r": 2.424,
+                    "gross_expectancy_r": 0.303,
+                    "gross_drawdown_r": 3,
+                    "gross_profit_factor": 1.606
+                  },
+                  "long": {
+                    "trades": 8,
+                    "gross_sum_r": 2.424,
+                    "gross_expectancy_r": 0.303,
+                    "gross_drawdown_r": 3,
+                    "gross_profit_factor": 1.606
+                  },
+                  "short": {
+                    "trades": 0,
+                    "gross_sum_r": null,
+                    "gross_expectancy_r": null,
+                    "gross_drawdown_r": null,
+                    "gross_profit_factor": null
+                  }
+                },
+                "range_sweep_reclaim": {
+                  "overall": {
+                    "trades": 5,
+                    "gross_sum_r": -2,
+                    "gross_expectancy_r": -0.4,
+                    "gross_drawdown_r": 4,
+                    "gross_profit_factor": 0.5
+                  },
+                  "long": {
+                    "trades": 5,
+                    "gross_sum_r": -2,
+                    "gross_expectancy_r": -0.4,
+                    "gross_drawdown_r": 4,
+                    "gross_profit_factor": 0.5
+                  },
+                  "short": {
+                    "trades": 0,
+                    "gross_sum_r": null,
+                    "gross_expectancy_r": null,
+                    "gross_drawdown_r": null,
+                    "gross_profit_factor": null
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "horizon": "intraday",
+          "tf": "M5",
+          "contextTf": "M15",
+          "bars": 271,
+          "context_bars": 89,
+          "status": "RETROSPECTIVE_ONLY",
+          "folds": [
+            {
+              "period": {
+                "start": "2026-12-03T20:30:00.000Z",
+                "train_end": "2026-12-04T04:36:00.000Z",
+                "validation_end": "2026-12-04T07:18:00.000Z",
+                "end": "2026-12-04T10:00:00.000Z"
+              },
+              "eligible": 0,
+              "skipped": 137,
+              "costs": "OBSERVED_SPREAD_PROXY_ONLY_COMMISSION_SLIPPAGE_UNVERIFIED",
+              "families": {
+                "trend_pullback": {
+                  "overall": {
+                    "trades": 0,
+                    "gross_sum_r": null,
+                    "gross_expectancy_r": null,
+                    "gross_drawdown_r": null,
+                    "gross_profit_factor": null
+                  },
+                  "long": {
+                    "trades": 0,
+                    "gross_sum_r": null,
+                    "gross_expectancy_r": null,
+                    "gross_drawdown_r": null,
+                    "gross_profit_factor": null
+                  },
+                  "short": {
+                    "trades": 0,
+                    "gross_sum_r": null,
+                    "gross_expectancy_r": null,
+                    "gross_drawdown_r": null,
+                    "gross_profit_factor": null
+                  }
+                },
+                "donchian_breakout": {
+                  "overall": {
+                    "trades": 0,
+                    "gross_sum_r": null,
+                    "gross_expectancy_r": null,
+                    "gross_drawdown_r": null,
+                    "gross_profit_factor": null
+                  },
+                  "long": {
+                    "trades": 0,
+                    "gross_sum_r": null,
+                    "gross_expectancy_r": null,
+                    "gross_drawdown_r": null,
+                    "gross_profit_factor": null
+                  },
+                  "short": {
+                    "trades": 0,
+                    "gross_sum_r": null,
+                    "gross_expectancy_r": null,
+                    "gross_drawdown_r": null,
+                    "gross_profit_factor": null
+                  }
+                },
+                "range_sweep_reclaim": {
+                  "overall": {
+                    "trades": 0,
+                    "gross_sum_r": null,
+                    "gross_expectancy_r": null,
+                    "gross_drawdown_r": null,
+                    "gross_profit_factor": null
+                  },
+                  "long": {
+                    "trades": 0,
+                    "gross_sum_r": null,
+                    "gross_expectancy_r": null,
+                    "gross_drawdown_r": null,
+                    "gross_profit_factor": null
+                  },
+                  "short": {
+                    "trades": 0,
+                    "gross_sum_r": null,
+                    "gross_expectancy_r": null,
+                    "gross_drawdown_r": null,
+                    "gross_profit_factor": null
+                  }
+                }
+              }
+            },
+            {
+              "period": {
+                "start": "2026-12-03T20:30:00.000Z",
+                "train_end": "2026-12-04T07:18:00.000Z",
+                "validation_end": "2026-12-04T10:54:00.000Z",
+                "end": "2026-12-04T14:30:00.000Z"
+              },
+              "eligible": 9,
+              "skipped": 182,
+              "costs": "OBSERVED_SPREAD_PROXY_ONLY_COMMISSION_SLIPPAGE_UNVERIFIED",
+              "families": {
+                "trend_pullback": {
+                  "overall": {
+                    "trades": 0,
+                    "gross_sum_r": null,
+                    "gross_expectancy_r": null,
+                    "gross_drawdown_r": null,
+                    "gross_profit_factor": null
+                  },
+                  "long": {
+                    "trades": 0,
+                    "gross_sum_r": null,
+                    "gross_expectancy_r": null,
+                    "gross_drawdown_r": null,
+                    "gross_profit_factor": null
+                  },
+                  "short": {
+                    "trades": 0,
+                    "gross_sum_r": null,
+                    "gross_expectancy_r": null,
+                    "gross_drawdown_r": null,
+                    "gross_profit_factor": null
+                  }
+                },
+                "donchian_breakout": {
+                  "overall": {
+                    "trades": 0,
+                    "gross_sum_r": null,
+                    "gross_expectancy_r": null,
+                    "gross_drawdown_r": null,
+                    "gross_profit_factor": null
+                  },
+                  "long": {
+                    "trades": 0,
+                    "gross_sum_r": null,
+                    "gross_expectancy_r": null,
+                    "gross_drawdown_r": null,
+                    "gross_profit_factor": null
+                  },
+                  "short": {
+                    "trades": 0,
+                    "gross_sum_r": null,
+                    "gross_expectancy_r": null,
+                    "gross_drawdown_r": null,
+                    "gross_profit_factor": null
+                  }
+                },
+                "range_sweep_reclaim": {
+                  "overall": {
+                    "trades": 0,
+                    "gross_sum_r": null,
+                    "gross_expectancy_r": null,
+                    "gross_drawdown_r": null,
+                    "gross_profit_factor": null
+                  },
+                  "long": {
+                    "trades": 0,
+                    "gross_sum_r": null,
+                    "gross_expectancy_r": null,
+                    "gross_drawdown_r": null,
+                    "gross_profit_factor": null
+                  },
+                  "short": {
+                    "trades": 0,
+                    "gross_sum_r": null,
+                    "gross_expectancy_r": null,
+                    "gross_drawdown_r": null,
+                    "gross_profit_factor": null
+                  }
+                }
+              }
+            },
+            {
+              "period": {
+                "start": "2026-12-03T20:30:00.000Z",
+                "train_end": "2026-12-04T11:12:00.000Z",
+                "validation_end": "2026-12-04T16:06:00.000Z",
+                "end": "2026-12-04T21:00:00.000Z"
+              },
+              "eligible": 87,
+              "skipped": 182,
+              "costs": "OBSERVED_SPREAD_PROXY_ONLY_COMMISSION_SLIPPAGE_UNVERIFIED",
+              "families": {
+                "trend_pullback": {
+                  "overall": {
+                    "trades": 0,
+                    "gross_sum_r": null,
+                    "gross_expectancy_r": null,
+                    "gross_drawdown_r": null,
+                    "gross_profit_factor": null
+                  },
+                  "long": {
+                    "trades": 0,
+                    "gross_sum_r": null,
+                    "gross_expectancy_r": null,
+                    "gross_drawdown_r": null,
+                    "gross_profit_factor": null
+                  },
+                  "short": {
+                    "trades": 0,
+                    "gross_sum_r": null,
+                    "gross_expectancy_r": null,
+                    "gross_drawdown_r": null,
+                    "gross_profit_factor": null
+                  }
+                },
+                "donchian_breakout": {
+                  "overall": {
+                    "trades": 2,
+                    "gross_sum_r": 0.55,
+                    "gross_expectancy_r": 0.275,
+                    "gross_drawdown_r": 0.085,
+                    "gross_profit_factor": 7.438
+                  },
+                  "long": {
+                    "trades": 2,
+                    "gross_sum_r": 0.55,
+                    "gross_expectancy_r": 0.275,
+                    "gross_drawdown_r": 0.085,
+                    "gross_profit_factor": 7.438
+                  },
+                  "short": {
+                    "trades": 0,
+                    "gross_sum_r": null,
+                    "gross_expectancy_r": null,
+                    "gross_drawdown_r": null,
+                    "gross_profit_factor": null
+                  }
+                },
+                "range_sweep_reclaim": {
+                  "overall": {
+                    "trades": 0,
+                    "gross_sum_r": null,
+                    "gross_expectancy_r": null,
+                    "gross_drawdown_r": null,
+                    "gross_profit_factor": null
+                  },
+                  "long": {
+                    "trades": 0,
+                    "gross_sum_r": null,
+                    "gross_expectancy_r": null,
+                    "gross_drawdown_r": null,
+                    "gross_profit_factor": null
+                  },
+                  "short": {
+                    "trades": 0,
+                    "gross_sum_r": null,
+                    "gross_expectancy_r": null,
+                    "gross_drawdown_r": null,
+                    "gross_profit_factor": null
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "horizon": "swing_context",
+          "tf": "M15",
+          "contextTf": "H1",
+          "bars": 89,
+          "context_bars": 21,
+          "status": "INSUFFICIENT_COMPLETE_CONTEXT",
+          "folds": []
+        }
+      ]
+    },
+    {
+      "symbol": "EURUSD",
+      "m1_rows": 1457,
+      "source_sha256": "5151208d8e2fdf548048e6e84297630eafc636529f2b006399b6a6d6026adbf5",
+      "results": [
+        {
+          "horizon": "scalping",
+          "tf": "M1",
+          "contextTf": "M5",
+          "bars": 1457,
+          "context_bars": 291,
+          "status": "RETROSPECTIVE_ONLY",
+          "folds": [
+            {
+              "period": {
+                "start": "2026-12-03T20:30:00.000Z",
+                "train_end": "2026-12-04T04:36:00.000Z",
+                "validation_end": "2026-12-04T07:18:00.000Z",
+                "end": "2026-12-04T10:00:00.000Z"
+              },
+              "eligible": 487,
+              "skipped": 300,
+              "costs": "OBSERVED_SPREAD_PROXY_ONLY_COMMISSION_SLIPPAGE_UNVERIFIED",
+              "families": {
+                "trend_pullback": {
+                  "overall": {
+                    "trades": 3,
+                    "gross_sum_r": 0,
+                    "gross_expectancy_r": 0,
+                    "gross_drawdown_r": 2,
+                    "gross_profit_factor": 1
+                  },
+                  "long": {
+                    "trades": 0,
+                    "gross_sum_r": null,
+                    "gross_expectancy_r": null,
+                    "gross_drawdown_r": null,
+                    "gross_profit_factor": null
+                  },
+                  "short": {
+                    "trades": 3,
+                    "gross_sum_r": 0,
+                    "gross_expectancy_r": 0,
+                    "gross_drawdown_r": 2,
+                    "gross_profit_factor": 1
+                  }
+                },
+                "donchian_breakout": {
+                  "overall": {
+                    "trades": 3,
+                    "gross_sum_r": -3,
+                    "gross_expectancy_r": -1,
+                    "gross_drawdown_r": 3,
+                    "gross_profit_factor": 0
+                  },
+                  "long": {
+                    "trades": 0,
+                    "gross_sum_r": null,
+                    "gross_expectancy_r": null,
+                    "gross_drawdown_r": null,
+                    "gross_profit_factor": null
+                  },
+                  "short": {
+                    "trades": 3,
+                    "gross_sum_r": -3,
+                    "gross_expectancy_r": -1,
+                    "gross_drawdown_r": 3,
+                    "gross_profit_factor": 0
+                  }
+                },
+                "range_sweep_reclaim": {
+                  "overall": {
+                    "trades": 2,
+                    "gross_sum_r": 2.675,
+                    "gross_expectancy_r": 1.338,
+                    "gross_drawdown_r": 0,
+                    "gross_profit_factor": null
+                  },
+                  "long": {
+                    "trades": 0,
+                    "gross_sum_r": null,
+                    "gross_expectancy_r": null,
+                    "gross_drawdown_r": null,
+                    "gross_profit_factor": null
+                  },
+                  "short": {
+                    "trades": 2,
+                    "gross_sum_r": 2.675,
+                    "gross_expectancy_r": 1.338,
+                    "gross_drawdown_r": 0,
+                    "gross_profit_factor": null
+                  }
+                }
+              }
+            },
+            {
+              "period": {
+                "start": "2026-12-03T20:30:00.000Z",
+                "train_end": "2026-12-04T07:18:00.000Z",
+                "validation_end": "2026-12-04T10:54:00.000Z",
+                "end": "2026-12-04T14:30:00.000Z"
+              },
+              "eligible": 757,
+              "skipped": 300,
+              "costs": "OBSERVED_SPREAD_PROXY_ONLY_COMMISSION_SLIPPAGE_UNVERIFIED",
+              "families": {
+                "trend_pullback": {
+                  "overall": {
+                    "trades": 1,
+                    "gross_sum_r": -1,
+                    "gross_expectancy_r": -1,
+                    "gross_drawdown_r": 1,
+                    "gross_profit_factor": 0
+                  },
+                  "long": {
+                    "trades": 0,
+                    "gross_sum_r": null,
+                    "gross_expectancy_r": null,
+                    "gross_drawdown_r": null,
+                    "gross_profit_factor": null
+                  },
+                  "short": {
+                    "trades": 1,
+                    "gross_sum_r": -1,
+                    "gross_expectancy_r": -1,
+                    "gross_drawdown_r": 1,
+                    "gross_profit_factor": 0
+                  }
+                },
+                "donchian_breakout": {
+                  "overall": {
+                    "trades": 1,
+                    "gross_sum_r": -1,
+                    "gross_expectancy_r": -1,
+                    "gross_drawdown_r": 1,
+                    "gross_profit_factor": 0
+                  },
+                  "long": {
+                    "trades": 0,
+                    "gross_sum_r": null,
+                    "gross_expectancy_r": null,
+                    "gross_drawdown_r": null,
+                    "gross_profit_factor": null
+                  },
+                  "short": {
+                    "trades": 1,
+                    "gross_sum_r": -1,
+                    "gross_expectancy_r": -1,
+                    "gross_drawdown_r": 1,
+                    "gross_profit_factor": 0
+                  }
+                },
+                "range_sweep_reclaim": {
+                  "overall": {
+                    "trades": 5,
+                    "gross_sum_r": 1,
+                    "gross_expectancy_r": 0.2,
+                    "gross_drawdown_r": 2,
+                    "gross_profit_factor": 1.333
+                  },
+                  "long": {
+                    "trades": 0,
+                    "gross_sum_r": null,
+                    "gross_expectancy_r": null,
+                    "gross_drawdown_r": null,
+                    "gross_profit_factor": null
+                  },
+                  "short": {
+                    "trades": 5,
+                    "gross_sum_r": 1,
+                    "gross_expectancy_r": 0.2,
+                    "gross_drawdown_r": 2,
+                    "gross_profit_factor": 1.333
+                  }
+                }
+              }
+            },
+            {
+              "period": {
+                "start": "2026-12-03T20:30:00.000Z",
+                "train_end": "2026-12-04T11:12:00.000Z",
+                "validation_end": "2026-12-04T16:06:00.000Z",
+                "end": "2026-12-04T21:00:00.000Z"
+              },
+              "eligible": 1147,
+              "skipped": 300,
+              "costs": "OBSERVED_SPREAD_PROXY_ONLY_COMMISSION_SLIPPAGE_UNVERIFIED",
+              "families": {
+                "trend_pullback": {
+                  "overall": {
+                    "trades": 2,
+                    "gross_sum_r": 1,
+                    "gross_expectancy_r": 0.5,
+                    "gross_drawdown_r": 1,
+                    "gross_profit_factor": 2
+                  },
+                  "long": {
+                    "trades": 2,
+                    "gross_sum_r": 1,
+                    "gross_expectancy_r": 0.5,
+                    "gross_drawdown_r": 1,
+                    "gross_profit_factor": 2
+                  },
+                  "short": {
+                    "trades": 0,
+                    "gross_sum_r": null,
+                    "gross_expectancy_r": null,
+                    "gross_drawdown_r": null,
+                    "gross_profit_factor": null
+                  }
+                },
+                "donchian_breakout": {
+                  "overall": {
+                    "trades": 1,
+                    "gross_sum_r": -1,
+                    "gross_expectancy_r": -1,
+                    "gross_drawdown_r": 1,
+                    "gross_profit_factor": 0
+                  },
+                  "long": {
+                    "trades": 1,
+                    "gross_sum_r": -1,
+                    "gross_expectancy_r": -1,
+                    "gross_drawdown_r": 1,
+                    "gross_profit_factor": 0
+                  },
+                  "short": {
+                    "trades": 0,
+                    "gross_sum_r": null,
+                    "gross_expectancy_r": null,
+                    "gross_drawdown_r": null,
+                    "gross_profit_factor": null
+                  }
+                },
+                "range_sweep_reclaim": {
+                  "overall": {
+                    "trades": 3,
+                    "gross_sum_r": 0,
+                    "gross_expectancy_r": 0,
+                    "gross_drawdown_r": 1,
+                    "gross_profit_factor": 1
+                  },
+                  "long": {
+                    "trades": 3,
+                    "gross_sum_r": 0,
+                    "gross_expectancy_r": 0,
+                    "gross_drawdown_r": 1,
+                    "gross_profit_factor": 1
+                  },
+                  "short": {
+                    "trades": 0,
+                    "gross_sum_r": null,
+                    "gross_expectancy_r": null,
+                    "gross_drawdown_r": null,
+                    "gross_profit_factor": null
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "horizon": "intraday",
+          "tf": "M5",
+          "contextTf": "M15",
+          "bars": 291,
+          "context_bars": 94,
+          "status": "RETROSPECTIVE_ONLY",
+          "folds": [
+            {
+              "period": {
+                "start": "2026-12-03T20:30:00.000Z",
+                "train_end": "2026-12-04T04:36:00.000Z",
+                "validation_end": "2026-12-04T07:18:00.000Z",
+                "end": "2026-12-04T10:00:00.000Z"
+              },
+              "eligible": 0,
+              "skipped": 157,
+              "costs": "OBSERVED_SPREAD_PROXY_ONLY_COMMISSION_SLIPPAGE_UNVERIFIED",
+              "families": {
+                "trend_pullback": {
+                  "overall": {
+                    "trades": 0,
+                    "gross_sum_r": null,
+                    "gross_expectancy_r": null,
+                    "gross_drawdown_r": null,
+                    "gross_profit_factor": null
+                  },
+                  "long": {
+                    "trades": 0,
+                    "gross_sum_r": null,
+                    "gross_expectancy_r": null,
+                    "gross_drawdown_r": null,
+                    "gross_profit_factor": null
+                  },
+                  "short": {
+                    "trades": 0,
+                    "gross_sum_r": null,
+                    "gross_expectancy_r": null,
+                    "gross_drawdown_r": null,
+                    "gross_profit_factor": null
+                  }
+                },
+                "donchian_breakout": {
+                  "overall": {
+                    "trades": 0,
+                    "gross_sum_r": null,
+                    "gross_expectancy_r": null,
+                    "gross_drawdown_r": null,
+                    "gross_profit_factor": null
+                  },
+                  "long": {
+                    "trades": 0,
+                    "gross_sum_r": null,
+                    "gross_expectancy_r": null,
+                    "gross_drawdown_r": null,
+                    "gross_profit_factor": null
+                  },
+                  "short": {
+                    "trades": 0,
+                    "gross_sum_r": null,
+                    "gross_expectancy_r": null,
+                    "gross_drawdown_r": null,
+                    "gross_profit_factor": null
+                  }
+                },
+                "range_sweep_reclaim": {
+                  "overall": {
+                    "trades": 0,
+                    "gross_sum_r": null,
+                    "gross_expectancy_r": null,
+                    "gross_drawdown_r": null,
+                    "gross_profit_factor": null
+                  },
+                  "long": {
+                    "trades": 0,
+                    "gross_sum_r": null,
+                    "gross_expectancy_r": null,
+                    "gross_drawdown_r": null,
+                    "gross_profit_factor": null
+                  },
+                  "short": {
+                    "trades": 0,
+                    "gross_sum_r": null,
+                    "gross_expectancy_r": null,
+                    "gross_drawdown_r": null,
+                    "gross_profit_factor": null
+                  }
+                }
+              }
+            },
+            {
+              "period": {
+                "start": "2026-12-03T20:30:00.000Z",
+                "train_end": "2026-12-04T07:18:00.000Z",
+                "validation_end": "2026-12-04T10:54:00.000Z",
+                "end": "2026-12-04T14:30:00.000Z"
+              },
+              "eligible": 24,
+              "skipped": 187,
+              "costs": "OBSERVED_SPREAD_PROXY_ONLY_COMMISSION_SLIPPAGE_UNVERIFIED",
+              "families": {
+                "trend_pullback": {
+                  "overall": {
+                    "trades": 1,
+                    "gross_sum_r": -1,
+                    "gross_expectancy_r": -1,
+                    "gross_drawdown_r": 1,
+                    "gross_profit_factor": 0
+                  },
+                  "long": {
+                    "trades": 0,
+                    "gross_sum_r": null,
+                    "gross_expectancy_r": null,
+                    "gross_drawdown_r": null,
+                    "gross_profit_factor": null
+                  },
+                  "short": {
+                    "trades": 1,
+                    "gross_sum_r": -1,
+                    "gross_expectancy_r": -1,
+                    "gross_drawdown_r": 1,
+                    "gross_profit_factor": 0
+                  }
+                },
+                "donchian_breakout": {
+                  "overall": {
+                    "trades": 0,
+                    "gross_sum_r": null,
+                    "gross_expectancy_r": null,
+                    "gross_drawdown_r": null,
+                    "gross_profit_factor": null
+                  },
+                  "long": {
+                    "trades": 0,
+                    "gross_sum_r": null,
+                    "gross_expectancy_r": null,
+                    "gross_drawdown_r": null,
+                    "gross_profit_factor": null
+                  },
+                  "short": {
+                    "trades": 0,
+                    "gross_sum_r": null,
+                    "gross_expectancy_r": null,
+                    "gross_drawdown_r": null,
+                    "gross_profit_factor": null
+                  }
+                },
+                "range_sweep_reclaim": {
+                  "overall": {
+                    "trades": 0,
+                    "gross_sum_r": null,
+                    "gross_expectancy_r": null,
+                    "gross_drawdown_r": null,
+                    "gross_profit_factor": null
+                  },
+                  "long": {
+                    "trades": 0,
+                    "gross_sum_r": null,
+                    "gross_expectancy_r": null,
+                    "gross_drawdown_r": null,
+                    "gross_profit_factor": null
+                  },
+                  "short": {
+                    "trades": 0,
+                    "gross_sum_r": null,
+                    "gross_expectancy_r": null,
+                    "gross_drawdown_r": null,
+                    "gross_profit_factor": null
+                  }
+                }
+              }
+            },
+            {
+              "period": {
+                "start": "2026-12-03T20:30:00.000Z",
+                "train_end": "2026-12-04T11:12:00.000Z",
+                "validation_end": "2026-12-04T16:06:00.000Z",
+                "end": "2026-12-04T21:00:00.000Z"
+              },
+              "eligible": 102,
+              "skipped": 187,
+              "costs": "OBSERVED_SPREAD_PROXY_ONLY_COMMISSION_SLIPPAGE_UNVERIFIED",
+              "families": {
+                "trend_pullback": {
+                  "overall": {
+                    "trades": 1,
+                    "gross_sum_r": -0.337,
+                    "gross_expectancy_r": -0.337,
+                    "gross_drawdown_r": 0.337,
+                    "gross_profit_factor": 0
+                  },
+                  "long": {
+                    "trades": 1,
+                    "gross_sum_r": -0.337,
+                    "gross_expectancy_r": -0.337,
+                    "gross_drawdown_r": 0.337,
+                    "gross_profit_factor": 0
+                  },
+                  "short": {
+                    "trades": 0,
+                    "gross_sum_r": null,
+                    "gross_expectancy_r": null,
+                    "gross_drawdown_r": null,
+                    "gross_profit_factor": null
+                  }
+                },
+                "donchian_breakout": {
+                  "overall": {
+                    "trades": 0,
+                    "gross_sum_r": null,
+                    "gross_expectancy_r": null,
+                    "gross_drawdown_r": null,
+                    "gross_profit_factor": null
+                  },
+                  "long": {
+                    "trades": 0,
+                    "gross_sum_r": null,
+                    "gross_expectancy_r": null,
+                    "gross_drawdown_r": null,
+                    "gross_profit_factor": null
+                  },
+                  "short": {
+                    "trades": 0,
+                    "gross_sum_r": null,
+                    "gross_expectancy_r": null,
+                    "gross_drawdown_r": null,
+                    "gross_profit_factor": null
+                  }
+                },
+                "range_sweep_reclaim": {
+                  "overall": {
+                    "trades": 1,
+                    "gross_sum_r": 1.103,
+                    "gross_expectancy_r": 1.103,
+                    "gross_drawdown_r": 0,
+                    "gross_profit_factor": null
+                  },
+                  "long": {
+                    "trades": 1,
+                    "gross_sum_r": 1.103,
+                    "gross_expectancy_r": 1.103,
+                    "gross_drawdown_r": 0,
+                    "gross_profit_factor": null
+                  },
+                  "short": {
+                    "trades": 0,
+                    "gross_sum_r": null,
+                    "gross_expectancy_r": null,
+                    "gross_drawdown_r": null,
+                    "gross_profit_factor": null
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "horizon": "swing_context",
+          "tf": "M15",
+          "contextTf": "H1",
+          "bars": 94,
+          "context_bars": 21,
+          "status": "INSUFFICIENT_COMPLETE_CONTEXT",
+          "folds": []
+        }
+      ]
+    }
+  ]
+}

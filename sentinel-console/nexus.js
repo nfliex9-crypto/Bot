@@ -65,7 +65,7 @@ function renderMinuteResearch(){
  if(!panel){panel=mk("article","panel");panel.id="minuteResearch";$("brain").prepend(panel);}
  clear(panel);const head=mk("div","panel-head"),title=mk("div");title.append(mk("span","eyebrow","M1 / PROSPECTIVE RESEARCH"),mk("h2","","Minute intelligence"));head.append(title,mk("span","tag","RESEARCH ONLY"));panel.append(head);
  if(!d){panel.append(mk("p","empty","Minute research data unavailable. No execution approval."));return;}
- const m=d.minute||{},l=d.lab||{},age=Date.now()-Date.parse(m.at),fresh=Number.isFinite(age)&&age>=0&&age<180000;
+ const m=d.minute||{},l=d.lab||{},age=Date.now()-Date.parse(m.at),fresh=Number.isFinite(age)&&age>=0&&age<35*60000;
  panel.append(mk("p","muted",(fresh?short(m.status):"STALE / unavailable")+" · "+date(m.at)+" · lab "+date(l.at)+" · no automatic strategy promotion"));
  const metrics=mk("div","metrics");metric(metrics,"Learned markets",integer(list(m.models).length),"Actual stored models");metric(metrics,"Training samples",integer(list(m.models).reduce((a,x)=>a+(x.samples||0),0)),"Includes historical training");metric(metrics,"Forward-scored",integer(list(l.forecasts).reduce((a,x)=>a+(x.n||0),0)),"Recorded before outcome");metric(metrics,"Rule variants",integer(l.specs),"Hypotheses, not approved");panel.append(metrics);
  const section=(name,heads,rows)=>{panel.append(mk("h3","",name));const e=mk("div","table-wrap");table(e,heads,rows);panel.append(e);};
@@ -123,8 +123,24 @@ function renderIntelligence(){
  evidenceTable(fail,"Verified bot closes, last 30 days",["Market","Strategy","Source","Trades","Net losses","Mean net","CCY","Last loss"],
   list(memory.rows).map(x=>[x.symbol,x.family,short(x.source),integer(x.n),integer(x.losses),val(x.expectancy),x.currency,date(x.last_loss)]));
 }
+function renderResearchOperations(){
+ const ops=S.n.research_ops;
+ const p=evidencePanel("researchOperations","brain","Research operations",ops?"MONITORING_READ_ONLY":"DATA_UNAVAILABLE");
+ if(!ops)return;
+ const cycles=[["Broker data and learning",ops.learning],["Strategy laboratory",ops.lab],["Independent daily references",ops.references]];
+ evidenceTable(p,"Scheduled workers",["Worker","Latest UTC slot","Completed UTC","Status","Reason"],
+  cycles.map(([name,c])=>[name,date(c?.slot),date(c?.at),short(c?.status||"Unavailable"),short(c?.reason)]));
+ evidenceTable(p,"Independent market references",["Source","Data date","Status","Reason"],
+  list(ops.providers).map(x=>[short(x.provider),x.date,short(x.status),short(x.reason)]));
+ evidenceTable(p,"Broker quote monitoring",["Market","Audit UTC","Quote UTC","Clock verified","Spread (bps)","Stream"],
+  list(ops.markets).map(x=>[x.symbol,date(x.observed_at),date(x.broker_quote_at),x.clock_verified?"Verified":"Unverified",fmt(x.spread_bps),short(x.stream_status||x.status)]));
+}
 function renderGateway(){
  const g=S.n.gateway,panel=evidencePanel("gatewayEvidence","trades","Gateway V2",g?.status||"DATA_UNAVAILABLE");
+ const r=S.n.readiness;
+ if(r)evidenceTable(panel,"Admission requirements",["Account approval","UTC equity","Current calendar revisions","Costs","Approved strategies","Cutover"],
+  [[r.account_approved?"Valid":"Blocked",r.utc_equity_verified?"Verified":"Missing",integer(r.current_calendar_revisions),
+    integer(r.cost_policies),integer(r.strategy_approvals),r.cutover_ready?"Ready":"Blocked"]]);
  if(!g){panel.append(mk("p","muted","Gateway history, risk decisions and broker evidence unavailable."));return;}
  evidenceTable(panel,"Gateway broker fills",["Market","Side","Strategy","Ticket","Closed at","Gross","Swap","Commission","Net","CCY"],
   list(g.fills).map(x=>[x.symbol,x.side,x.family,x.ticket,date(x.closed_at),val(x.gross),val(x.swap),val(x.commission),val(x.net),x.currency]));
@@ -142,11 +158,11 @@ function renderGateway(){
   list(g.cycles).flatMap(x=>list(x.history).map(y=>[date(x.at),y.symbol,short(y.m5),short(y.m15),short(y.h1),short(y.status)])));
  evidenceTable(panel,"Risk and reconciliation decisions",["UTC","Stage","Reason"],list(g.decisions).map(x=>[date(x.at),short(x.stage),short(x.reason)]));
 }
-function render(){renderMeta();renderIntelligence();renderGateway();renderMinuteResearch();renderMetrics();renderGraph();renderFeed();renderStrategies();renderMemory();renderMarkets();renderTrades();updateAge()}
+function render(){renderMeta();renderIntelligence();renderGateway();renderResearchOperations();renderMinuteResearch();renderMetrics();renderGraph();renderFeed();renderStrategies();renderMemory();renderMarkets();renderTrades();updateAge()}
 function updateAge(){const at=S.n?.shadow_at,t=Date.parse(at);const seconds=Number.isFinite(t)?Math.floor((Date.now()-t)/1000):null;$("age").textContent=seconds===null||seconds<0?"—":Math.floor(seconds/60)+"m "+seconds%60+"s";$("sourceAt").textContent=date(at);const since=Math.max(0,(Date.now()-S.last)/1000);
  const traderAge=(Date.now()-Date.parse(S.n?.trader_at))/1000;
  const labAge=(Date.now()-Date.parse(S.n?.minute_research?.lab?.at))/1000;
- const good=seconds!==null&&seconds>=0&&seconds<480&&since<90&&traderAge>=0&&traderAge<480&&labAge>=0&&labAge<1200;$("health").textContent=S.last===0?"CONNECTING":good?"DEMO / FRESH":"CHECK DATA";$("health").className="pill "+(good?"good":"warn")}
+ const good=seconds!==null&&seconds>=0&&seconds<480&&since<90&&traderAge>=0&&traderAge<480&&labAge>=0&&labAge<2100;$("health").textContent=S.last===0?"CONNECTING":good?"DEMO / FRESH":"CHECK DATA";$("health").className="pill "+(good?"good":"warn")}
 async function read(url){const r=await fetch(url,{cache:"no-store",credentials:"same-origin",signal:AbortSignal.timeout(18000)});if(!r.ok)throw Error("HTTP "+r.status);const x=await r.json();if(x.ok!==true)throw Error("DATA_UNAVAILABLE");return x}
 async function refresh(){if(S.busy){S.queued=true;return;}S.busy=true;$("refresh").disabled=true;const symbol=$("symbol").value||"XAUUSD",tf=$("tf").value||"M15";try{const n=await read("/api/nexus?symbol="+encodeURIComponent(symbol)+"&tf="+encodeURIComponent(tf));if(($("symbol").value||"XAUUSD")!==symbol||($("tf").value||"M15")!==tf){S.queued=true;return;}S.n=n;S.l=n.broker;S.last=Date.now();$("alert").hidden=true;render()}catch(_){$("alert").textContent="Data refresh failed. "+(S.n?"Showing last successful snapshot, not live data.":"Check sign-in and data source.");$("alert").hidden=false;$("health").textContent="DATA UNAVAILABLE";$("health").className="pill warn"}finally{S.busy=false;$("refresh").disabled=false;if(S.queued){S.queued=false;refresh()}}}
 function navigate(v){if(!["brain","market","trades"].includes(v))v="brain";S.view=v;if(v==="market"&&!$("lseResearch"))loadLse("GET");for(const id of ["brain","market","trades"])$(id).hidden=id!==v;for(const e of $("nav").querySelectorAll("button")){if(e.dataset.view===v)e.setAttribute("aria-current","page");else e.removeAttribute("aria-current")}$("viewName").textContent=v.toUpperCase();const t={brain:["The living intelligence.","Observe, evaluate, remember. Every candidate has a traceable record."],market:["Market intelligence.","Aligned evidence, momentum and verified timestamps."],trades:["Execution evidence.","Confirmed demo records. No synthetic profit curves."]}[v];$("pageTitle").textContent=t[0];$("subtitle").textContent=t[1]}
