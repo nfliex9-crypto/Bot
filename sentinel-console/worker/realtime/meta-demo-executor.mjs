@@ -32,9 +32,12 @@ function api(token,id){
   if(method!=="GET")throw Error("READ_ONLY_PROVIDER");
   const r=await fetch(u,{method,headers,body:body===undefined?undefined:JSON.stringify(body),redirect:"error",cache:"no-store",signal:AbortSignal.timeout(15000)});if(!r.ok)throw Error("BROKER_HTTP_"+r.status);return r.json();
  }
+ const ledger=(path,from,to)=>call(root+path+"?"+new URLSearchParams({from:iso(from),to:iso(to),limit:"100"}));
  const sym=s=>{if(!rx.test(s)||!SYMBOLS.includes(s))throw Error("SYMBOL_INVALID");return s;};
  const ticket=t=>{if(!/^\d{1,20}$/.test(String(t)))throw Error("TICKET_INVALID");return String(t);};
- return {roster:()=>call("/v1/accounts"),account:()=>call(root),orders:()=>call(root+"/orders"),history:()=>call(root+"/history"),catalog:()=>call(root+"/symbols"),spec:s=>call(root+"/symbols/"+sym(s)+"/spec"),quote:s=>call(root+"/symbols/"+sym(s)+"/quote"),bars:(s,tf,hours)=>call(root+"/candles?symbol="+encodeURIComponent(sym(s))+"&timeframe="+tf+"&hours="+hours),barsRange:(s,tf,from,to)=>call(root+"/candles?symbol="+encodeURIComponent(sym(s))+"&timeframe="+tf+"&from="+encodeURIComponent(iso(from))+"&to="+encodeURIComponent(iso(to)))};
+ return {roster:()=>call("/v1/accounts"),account:()=>call(root),orders:()=>call(root+"/orders"),history:()=>call(root+"/history"),
+  historyRange:(from,to)=>ledger("/history",from,to),
+  balanceOperations:(from,to)=>ledger("/balance-operations",from,to),catalog:()=>call(root+"/symbols"),spec:s=>call(root+"/symbols/"+sym(s)+"/spec"),quote:s=>call(root+"/symbols/"+sym(s)+"/quote"),bars:(s,tf,hours)=>call(root+"/candles?symbol="+encodeURIComponent(sym(s))+"&timeframe="+tf+"&hours="+hours),barsRange:(s,tf,from,to)=>call(root+"/candles?symbol="+encodeURIComponent(sym(s))+"&timeframe="+tf+"&from="+encodeURIComponent(iso(from))+"&to="+encodeURIComponent(iso(to)))};
 }
 function brokerBars(raw,tf,now){
  const n={M5:300000,M15:900000,H1:3600000}[tf];if(!n||!Array.isArray(raw?.candles)||raw.timeBasis&&String(raw.timeBasis).toLowerCase()!=="utc")return [];
@@ -58,8 +61,50 @@ async function marketEvidence(read,probe,symbol,at){
  const quote=quoteEvidence(symbol,proof?.ticks?.[symbol],rest,proof?.transport,Date.now());
  return {symbol,contract_verified:contractOK(spec?.spec,symbol),quote,candle_status:candle?.reason??"BROKER_RANGE_FAILED",closed_bars:candle?.bars?.length??0};
 }
+function qualifiedLedger(page,key){
+ return Array.isArray(page?.[key])&&page.windowed===true&&page.hasMore===false&&page.nextCursor===null&&
+  page.truncated!==true&&page.complete!==false&&(page.coverage==null||page.coverage==="complete")&&
+  (page.timeBasis==null||page.timeBasis==="utc")&&Number.isSafeInteger(page.count)&&page.count===page[key].length;
+}
+export function riskLedgerEvidence(trades,cash,today){
+ const tradeQualified=qualifiedLedger(trades,"trades"),cashQualified=qualifiedLedger(cash,"operations");
+ const day=t=>({qualified:qualifiedLedger(t.trades,"trades")&&qualifiedLedger(t.cash,"operations"),
+  trade_rows:qualifiedLedger(t.trades,"trades")?t.trades.trades.length:null,
+  cash_rows:qualifiedLedger(t.cash,"operations")?t.cash.operations.length:null});
+ const costsReady=tradeQualified&&cashQualified;
+ const costs=costsReady?MARKETS.map(symbol=>{
+  const rows=trades.trades.filter(x=>x.symbol===symbol&&x.complete===true&&x.partial!==true&&
+    [x.profit,x.swap,x.commission].every(Number.isFinite));
+  return {symbol,complete_cost_samples:rows.length};
+ }):[];
+ return {today:day(today),cost_window_qualified:costsReady,cost_samples:costs,
+  boundary_equity_status:"DIRECT_BROKER_SNAPSHOT_REQUIRED"};
+}
+async function inspectActivationEvidence(read,token,id,now){
+ const utcStart=Math.floor(now/86400000)*86400000,from=utcStart-30*86400000;
+ const call=(op,...args)=>settled(op(...args));
+ const [trades,cash,todayTrades,todayCash,specs,stream,rest]=await Promise.all([
+  call(read.historyRange,from,now),call(read.balanceOperations,from,now),
+  call(read.historyRange,utcStart,now),call(read.balanceOperations,utcStart,now),
+  Promise.all(MARKETS.map(s=>call(read.spec,s))),settled(streamProbeV2(token,id,["EURUSD"],{budgetMs:8000})),
+  call(read.quote,"EURUSD")
+ ]);
+ const symbol="EURUSD",quote=quoteEvidence(symbol,stream?.ticks?.[symbol],rest,stream?.transport,Date.now());
+ const counts=stream?.counts?.[symbol];
+ const sessionFields=["tradingSessions","tradeSessions","sessionCalendar","tradingHours","calendar"];
+ return {status:"BROKER_REQUIREMENTS_OBSERVED",orders_sent:0,
+  activation_evidence:{
+   sessions:MARKETS.map((s,i)=>({symbol:s,contract_available:!!specs[i]?.spec,
+    schedule_fields:sessionFields.filter(k=>Object.hasOwn(specs[i]?.spec??{},k))})),
+   eurusd_quote:quote,eurusd_contract_verified:contractOK(specs[1]?.spec,symbol),
+   eurusd_stream:{status:stream?.status??"STREAM_UNAVAILABLE",frames:counts?.frames??0,
+    valid:counts?.valid??0,broker_clock:counts?.broker_clock??0,stale:counts?.stale??0,invalid:counts?.invalid??0,
+    reasons:counts?.reasons??{},rejected:stream?.transport?.rejected??0},
+   ledger_from:iso(from),ledger_to:iso(now),...riskLedgerEvidence(trades,cash,{trades:todayTrades,cash:todayCash})
+  }};
+}
 const approvalQ="SELECT a.provider_id,a.expected_server,a.expected_last4,a.risk_pct,a.approved,a.expires_at,a.scope FROM sentinel_stream.meta_demo_execution_approval a JOIN sentinel_stream.meta_account_binding b ON b.id=a.binding_id AND b.provider_id=a.provider_id AND b.server=a.expected_server WHERE b.id=1 AND b.server='MetaQuotes-Demo'";
-async function run(c,slot){
+async function run(c,slot,evidenceOnly=false){
  const sql=(q,p)=>db(c,q,p),report={status:"BLOCKED",orders_sent:0,scope:"METAQUOTES_DEMO_ONLY"};
  const [a]=await sql(approvalQ);if(!a||a.expected_server!=="MetaQuotes-Demo")return {...report,status:"PINNED_DEMO_REQUIRED"};
  if(!c.key)return {...report,status:"BROKER_DEMO_DECRYPTION_SECRET_REQUIRED"};
@@ -81,6 +126,7 @@ async function run(c,slot){
   balance:Number.isFinite(account.account.balance)?account.account.balance:null,equity:account.account.equity,
   margin_mode:["hedging","netting","exchange"].includes(brokerRecord.marginMode)?brokerRecord.marginMode:null,
   account_verified:true,observed_at:iso(Date.now())};
+ if(evidenceOnly)return {...report,...await inspectActivationEvidence(read,token,a.provider_id,Date.now())};
  const at=Date.now(),probe=settled(streamProbeV2(token,a.provider_id,MARKETS,{budgetMs:8000}));
  const inspectedMarkets=Promise.all(MARKETS.map(s=>marketEvidence(read,probe,s,at)));
  await sql("SELECT sentinel_gateway_v2.observe_equity_peak($1,$2)",[a.provider_id,account.account.equity]);
@@ -132,7 +178,7 @@ export default {async fetch(request){
  try{
   const claimed=await db(c,"INSERT INTO sentinel_demo_exec.cycles(slot,status,payload,gateway_account_id) SELECT $1,'RUNNING','{}'::jsonb,provider_id FROM sentinel_stream.meta_account_binding WHERE id=1 AND server='MetaQuotes-Demo' ON CONFLICT DO NOTHING RETURNING slot",[iso(slot)]);
   if(claimed.length!==1)return Response.json({status:"SLOT_ALREADY_CLAIMED",orders_sent:0});
-  try{r=await run(c,slot);}catch{r={status:"EXECUTOR_DB_OR_RUNTIME_ERROR",orders_sent:0};}
+  try{r=await run(c,slot,body?.trigger?.type==="manual-dry-run"&&body?.data?.evidence==="activation");}catch{r={status:"EXECUTOR_DB_OR_RUNTIME_ERROR",orders_sent:0};}
   await db(c,"UPDATE sentinel_demo_exec.cycles SET status=$2,payload=$3::jsonb WHERE slot=$1 AND status='RUNNING'",[iso(slot),r.status,JSON.stringify(r)]);
  }catch{r={status:"EXECUTOR_DB_OR_RUNTIME_ERROR",orders_sent:0};}
  console.info(JSON.stringify({event:"SENTINEL_META_DEMO",status:r.status,orders_sent:r.orders_sent,reconciliation:r.reconciliation}));

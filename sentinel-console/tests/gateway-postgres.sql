@@ -53,12 +53,14 @@ CREATE FUNCTION pg_temp.try_gate(stage text,k text DEFAULT 'a',risk numeric DEFA
 RETURNS text LANGUAGE sql AS $$
  SELECT sentinel_gateway_v2.gate(stage,id,repeat(k,64),strat,'XAUUSD',
   date_trunc('minute',now())-interval '5 minutes'-CASE k WHEN 'c' THEN interval '2 minutes' WHEN 'b' THEN interval '1 minute' ELSE interval '0 minutes' END,
-  side,eq,risk,eur,0.1,99,102,2,true,clock_timestamp());
+  side,eq,risk,eur,0.1,CASE WHEN side=-1 THEN 102 ELSE 99 END,
+  CASE WHEN side=-1 THEN 99 ELSE 102 END,2,true,clock_timestamp());
 $$;
 SET LOCAL ROLE sentinel_demo_executor;
 DO $$
 BEGIN
  IF pg_temp.try_gate('DRY_RUN') IS DISTINCT FROM 'DRY_RUN_APPROVED' OR
+    pg_temp.try_gate('DRY_RUN',side=>-1) IS DISTINCT FROM 'DRY_RUN_APPROVED' OR
     EXISTS(SELECT 1 FROM sentinel_gateway_v2.intents) THEN RAISE EXCEPTION 'Dry run reserved an intent or failed'; END IF;
  IF pg_temp.try_gate('DRY_RUN',risk=>0.26) IS DISTINCT FROM 'RISK_LIMIT' OR
     pg_temp.try_gate('DRY_RUN',strat=>'explore',risk=>0.11) IS DISTINCT FROM 'RISK_LIMIT' OR

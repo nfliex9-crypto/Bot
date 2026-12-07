@@ -45,3 +45,21 @@ test("unauthenticated clock or rejected stream evidence never becomes an executi
  assert.equal(quoteEvidence(symbol,tick,null,{rejected:0},now).execution_quote_verified,true);
  assert.equal(quoteEvidence(symbol,null,{...rest,symbol:"XAUUSD"},{rejected:0},now).bid,null);
 });
+
+test("cash and complete trades are separate evidence and cannot backdate UTC equity",async()=>{
+ const {riskLedgerEvidence}=await import("../worker/realtime/meta-demo-executor.mjs");
+ const page=rows=>({count:rows.length,windowed:true,hasMore:false,nextCursor:null});
+ const costs=[{symbol:"EURUSD",complete:true,profit:2,swap:0,commission:-1},
+  {symbol:"XAUUSD",complete:true,profit:1,swap:null,commission:0}];
+ const trades={...page(costs),trades:costs},cash={...page([]),operations:[]};
+ const result=riskLedgerEvidence(trades,cash,{trades,cash});
+ assert.equal(result.today.qualified,true);
+ assert.equal(result.boundary_equity_status,"DIRECT_BROKER_SNAPSHOT_REQUIRED");
+ assert.deepEqual(result.cost_samples,[{symbol:"XAUUSD",complete_cost_samples:0},{symbol:"EURUSD",complete_cost_samples:1}]);
+ for(const malformed of [{...cash,hasMore:true},{...cash,coverage:"partial"},{...cash,timeBasis:"broker"},{...cash,windowed:false}]){
+  const failed=riskLedgerEvidence(trades,malformed,{trades,cash:malformed});
+  assert.equal(failed.today.qualified,false);
+  assert.equal(failed.cost_window_qualified,false);
+  assert.equal(failed.today.cash_rows,null);
+ }
+});

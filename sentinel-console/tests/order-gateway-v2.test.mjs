@@ -53,3 +53,17 @@ test("submission is blocked when the broker has not verified hedging",async()=>{
  assert.equal((await execute(f.args)).status,"HEDGING_ACCOUNT_REQUIRED");
  assert.equal(f.stats().sends,0);
 });
+
+test("short sizing uses bid and preserves the same EUR risk ceiling",()=>{
+ const f=fixture(),{signal,clock,approval}=f.args,now=clock();
+ const plan={...signal.plan,side:-1,reference:100.01,stop:101,target:97};
+ const spec={name:"XAUUSD",specSource:"broker",tickValueCurrency:{source:"wire",code:"EUR"},tickSize:.01,tickValueAccount:1,point:.01,volumeMin:.01,volumeStep:.01,volumeMax:10,stopLevel:1,freezeLevel:1,digits:2};
+ const tick={symbol:"XAUUSD",broker_clock_verified:true,source_at:now,bid:100,ask:100.02};
+ const order=requestFor(plan,"XAUUSD",tick,spec,3000,approval.risk_pct,now);
+ assert.equal(order.ok,true);
+ assert.equal(order.request.side,"SELL");
+ assert.equal(order.request.stopLoss,101);
+ assert.equal(order.request.takeProfit,97);
+ assert.ok(order.risk_eur<=7.5);
+ assert.equal(requestFor({...plan,stop:99},"XAUUSD",tick,spec,3000,approval.risk_pct,now).ok,false);
+});
