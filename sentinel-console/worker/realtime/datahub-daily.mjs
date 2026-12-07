@@ -37,7 +37,7 @@ export async function collect(slot,fetcher=fetch){
 }
 async function persist(slot,report){
  // Neon provides DATABASE_URL to functions on their own branch. Only fixed public research INSERT, no reads of account/secret tables.
- const conn=process.env.DATABASE_URL;if(!conn)throw Error("DATABASE_URL_NOT_INJECTED");
+ const conn=process.env.STREAM_DATABASE_URL??process.env.DATABASE_URL;if(!conn)throw Error("DATABASE_URL_NOT_INJECTED");
  const u=new URL(conn);if(!u.hostname.endsWith(".neon.tech")||!["postgres:","postgresql:"].includes(u.protocol))throw Error("NEON_DATABASE_REQUIRED");
  const query="INSERT INTO sentinel_stream.datahub_daily_cycles(slot,status,payload,finished_at) VALUES($1,$2,$3::jsonb,now()) ON CONFLICT(slot) DO NOTHING RETURNING slot";
  const r=await fetch("https://"+u.hostname+"/sql",{method:"POST",headers:{"Content-Type":"application/json","Neon-Connection-String":conn,"Neon-Raw-Text-Output":"false","Neon-Array-Mode":"false"},body:JSON.stringify({query,params:[iso(slot),report.status,JSON.stringify(report)]}),redirect:"error",signal:AbortSignal.timeout(7000)});

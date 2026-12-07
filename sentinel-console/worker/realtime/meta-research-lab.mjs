@@ -2,7 +2,7 @@ import {MIN,barsFrom,returns,correlation,generateSpecs,specId,candidate,outcome,
 import {v151Cycle} from "./meta-v151-monitor.mjs";
 import {paperCycle} from "./meta-structure-paper.mjs";
 import {collectH1} from "./meta-h1-context.mjs";
-import {economic,ecb,fedNews,eventResponse} from "./meta-public-context.mjs";
+import {economic,ecb,fedNews,coinbase,eventResponse} from "./meta-public-context.mjs";
 const iso=t=>new Date(t).toISOString(), obj=v=>typeof v==="string"?JSON.parse(v):v;
 async function sql(q,params=[]){
  const conn=process.env.STREAM_DATABASE_URL,u=new URL(conn);
@@ -53,6 +53,11 @@ async function run(slot){
   if(!calendar||slot-Date.parse(calendar.observed_at)>=6*3600000){calendar={...(await economic(slot)),observed_at:slotIso};await sql("INSERT INTO sentinel_stream.meta_external_context(provider,observed_at,payload) VALUES('BLS_FED_CALENDAR',$1,$2::jsonb) ON CONFLICT DO NOTHING",[slotIso,JSON.stringify(calendar)]);}
   if(!external.ecb||slot-Date.parse(external.ecb.observed_at)>=6*3600000){const value=await ecb(slot);external={...external,ecb:{...value,observed_at:slotIso}};await sql("INSERT INTO sentinel_stream.meta_external_context(provider,observed_at,payload) VALUES('ECB_DAILY',$1,$2::jsonb) ON CONFLICT DO NOTHING",[slotIso,JSON.stringify(value)]);}
   if(!external.fed||slot-Date.parse(external.fed.observed_at)>=15*MIN){const value=await fedNews(slot);external={...external,fed:{...value,observed_at:slotIso}};await sql("INSERT INTO sentinel_stream.meta_external_context(provider,observed_at,payload) VALUES('FED_RSS',$1,$2::jsonb) ON CONFLICT DO NOTHING",[slotIso,JSON.stringify(value)]);}
+  if(!external.coinbase||slot-Date.parse(external.coinbase.observed_at)>=30*MIN){
+   const value=await coinbase(slot);
+   external={...external,coinbase:{...value,observed_at:slotIso}};
+   await sql("INSERT INTO sentinel_stream.meta_external_context(provider,observed_at,payload) VALUES('COINBASE_BTC_SPOT',$1,$2::jsonb) ON CONFLICT DO NOTHING",[slotIso,JSON.stringify(external.coinbase)]);
+  }
   const events=(calendar?.events||[]).filter(e=>e.at&&Date.parse(e.at)>=slot-30*MIN&&Date.parse(e.at)<=slot+7*86400000);
   const event_studies=(calendar?.events||[]).filter(e=>e.at&&Date.parse(e.at)<=slot-15*MIN&&Date.parse(e.at)>=slot-360*MIN).flatMap(e=>["XAUUSD","US500","EURUSD"].map(symbol=>({symbol,title:e.title,at:e.at,...eventResponse(e,bars.get(symbol)||[],slot)})));
   // Match a broker's recorded signal only to forecasts actually issued before it.
@@ -65,7 +70,7 @@ async function run(slot){
   let v151;try{v151=await v151Cycle(sql,slot,bars)}catch(_){v151={status:"V151_MONITORING_ERROR",execution_enabled:false};}
   report={status:"RESEARCH_ACTIVE",v151,paper,ml_context,as_of:slotIso,markets:bars.size,generated_specs:specs.length,new_forecasts:newForecasts.length,new_trials:newTrials.length,evaluated_forecasts:forecastUpdates.length,evaluated_trials:trialUpdates.length,forecasts:forecastsSummary,strategies,correlations:pairs,external,calendar,event_studies,decision_research,decision_matches,upcoming_events:events,news_window:events.some(e=>Math.abs(Date.parse(e.at)-slot)<=30*MIN),execution_enabled:false,orders_sent:0};
   await sql("INSERT INTO sentinel_stream.meta_lab_summary(id,observed_at,payload) VALUES(1,$1,$2::jsonb) ON CONFLICT(id) DO UPDATE SET observed_at=EXCLUDED.observed_at,payload=EXCLUDED.payload WHERE sentinel_stream.meta_lab_summary.observed_at<EXCLUDED.observed_at",[slotIso,JSON.stringify(report)]);
-  if(new Date(slot).getUTCMinutes()===0){await sql("DELETE FROM sentinel_stream.meta_lab_cycles WHERE slot<now()-interval '7 days'").catch(()=>[]);await sql("DELETE FROM sentinel_stream.meta_external_context WHERE observed_at<now()-interval '7 days'").catch(()=>[]);await sql("DELETE FROM sentinel_stream.meta_forecasts WHERE issued<now()-interval '30 days'").catch(()=>[]);await sql("DELETE FROM sentinel_stream.meta_lab_trials WHERE issued<now()-interval '30 days'").catch(()=>[]);}
+  if(new Date(slot).getUTCMinutes()===0){await sql("DELETE FROM sentinel_stream.meta_lab_cycles WHERE slot<now()-interval '7 days'").catch(()=>[]);await sql("DELETE FROM sentinel_stream.meta_external_context WHERE observed_at<now()-interval '7 days'").catch(()=>[]);}
  }catch(_){report={status:"RESEARCH_BLOCKED",execution_enabled:false,orders_sent:0};}
  await sql("UPDATE sentinel_stream.meta_lab_cycles SET status=$2,payload=$3::jsonb,finished_at=now() WHERE slot=$1",[slotIso,report.status,JSON.stringify({status:report.status,markets:report.markets,new_forecasts:report.new_forecasts,new_trials:report.new_trials,evaluated_trials:report.evaluated_trials,execution_enabled:false})]);
  return report;

@@ -1,12 +1,13 @@
 import crypto from "node:crypto";
-import {recoverWindow,persistWindow,expectedWeekend} from "./phase-a-history.mjs";
+import {expectedWeekend} from "./phase-a-history.mjs";
+import stream from "./broker-ticks.cjs";
 const MIN=60000, NAME="sentinel-learning-minute", clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
-const priority=["XAUUSD"], rotating=["EURUSD","GBPUSD","AUDUSD","USDCAD","USDCHF","USDJPY","EURGBP","XAGUSD","NAS100","US500","US30","GER40"];
+const priority=["XAUUSD","EURUSD"], rotating=["GBPUSD","AUDUSD","USDCAD","USDCHF","USDJPY","EURGBP","XAGUSD","NAS100","US500","US30","GER40"];
 const iso=t=>new Date(t).toISOString();
 const finite=x=>typeof x==="number"&&Number.isFinite(x);
 export function selectMarkets(names,slot){
  const exact=s=>Array.isArray(names)&&names.filter(n=>n===s).length===1;
- const others=rotating.filter(exact), offset=others.length?(Math.floor(slot/MIN))%others.length:0;
+ const others=rotating.filter(exact), offset=others.length?Math.floor(slot/(30*MIN))%others.length:0;
  return [...priority.filter(exact),...Array.from({length:Math.min(1,others.length)},(_,i)=>others[(offset+i)%others.length])];
 }
 export function normalize(raw,slot){
@@ -95,6 +96,16 @@ export function contractAudit(spec,quote,currency){
 async function auditMarket(token,id,symbol,currency,slot){
  const [quote,spec]=await Promise.all([broker(token,"/v1/accounts/"+id+"/symbols/"+symbol+"/quote"),broker(token,"/v1/accounts/"+id+"/symbols/"+symbol+"/spec")]);
  const result=contractAudit(spec?.spec,quote,currency);
+ if(priority.includes(symbol)){
+  const proof=await stream.streamProbeV2(token,id,[symbol],{budgetMs:3500});
+  const tick=proof.ticks[symbol];
+  result.stream_status=proof.status;
+  result.quote_timestamp_verified=Boolean(tick?.broker_clock_verified&&proof.transport.rejected===0&&Date.now()-tick.source_at<=10000);
+  if(result.quote_timestamp_verified){
+   result.broker_quote_at=iso(tick.source_at);
+   result.spread_bps=(tick.ask-tick.bid)/((tick.ask+tick.bid)/2)*10000;
+  }
+ }
  await sql("INSERT INTO sentinel_stream.meta_contract_audit(symbol,observed_at,payload) VALUES($1,$2,$3::jsonb) ON CONFLICT DO NOTHING",[symbol,iso(slot),JSON.stringify(result)]);
  return result;
 }
@@ -110,14 +121,15 @@ async function run(slot){
   const token=decrypt(c[0].cipher_value),r=await broker(token,"/v1/accounts"),arr=Array.isArray(r)?r:r?.accounts;
   const demos=(Array.isArray(arr)?arr:[]).filter(a=>a?.broker==="mt5"&&a.isDemo===true&&a.hot===true&&a.server==="MetaQuotes-Demo"&&a.id===binding[0].provider_id&&a.blocked!==true);
   if(demos.length!==1)throw Error("UNIQUE_DEMO_REQUIRED");const id=demos[0].id;
-  const [a,cat]=await Promise.all([broker(token,"/v1/accounts/"+id),broker(token,"/v1/accounts/"+id+"/symbols")]);
+  const accountRead=broker(token,"/v1/accounts/"+id).then(account=>({account,observedAt:Date.now()}));
+  const [{account:a,observedAt},cat]=await Promise.all([accountRead,broker(token,"/v1/accounts/"+id+"/symbols")]);
   if(a?.id!==id||a.broker!=="mt5"||a.isDemo!==true||a.status!=="online"||a.account?.accountType!=="demo"||a.server!=="MetaQuotes-Demo")throw Error("DEMO_NOT_VERIFIED");
   const catalog=Array.isArray(cat)?cat:cat?.symbols; if(!Array.isArray(catalog))throw Error("CATALOG_INVALID"); const symbols=selectMarkets(catalog,slot); const approved=[...priority,...rotating]; const listed=catalog.filter(x=>typeof x==="string"&&approved.some(s=>x.toUpperCase()===s||x.toUpperCase().startsWith(s+"."))).slice(0,40);
   const states=await sql("SELECT symbol,model FROM sentinel_stream.meta_m1_state WHERE symbol=ANY($1::text[])",["{"+symbols.join(",")+"}"]);
   const models=Object.fromEntries(states.map(x=>[x.symbol,typeof x.model==="string"?JSON.parse(x.model):x.model]));
   const results=await Promise.all(symbols.map(async symbol=>{
    try{
-    const payload=await broker(token,"/v1/accounts/"+id+"/candles",{symbol,timeframe:"M1",from:iso(slot-12*MIN),to:iso(slot-1)});
+    const payload=await broker(token,"/v1/accounts/"+id+"/candles",{symbol,timeframe:"M1",from:iso(slot-38*MIN),to:iso(slot-1)});
     const bars=normalize(payload,slot);if(!bars.length)return {symbol,status:"NO_FRESH_COMPLETE_M1"};
     const r=learn(models[symbol],bars);
     if(r.observations.length){
@@ -146,19 +158,11 @@ async function run(slot){
     return {symbol,status:"M1_READY",contract,closed_bars:bars.length,new_bars:r.observations.length,samples:r.model.n,latest_bar:iso(bars.at(-1).time),age_ms:slot-bars.at(-1).time-MIN,prospective,parity:parity_status};
    }catch(e){return {symbol,status:e?.message==="RATE_LIMITED"?"RATE_LIMITED":"READ_OR_STORAGE_FAILED"}}
   }));
-  // One independent M5 maintenance window per five-minute cycle; no trading writes.
-  let maintenance=null;
-  if(Math.floor(slot/MIN)%5===0&&!expectedWeekend(slot)){
-   const universe=[...priority,...rotating].filter(s=>catalog.filter(n=>n===s).length===1);
-   const symbol=universe[Math.floor(slot/(5*MIN))%Math.max(1,universe.length)];
-   if(symbol)try{
-    const read={barsRange:(s,tf,from,to)=>broker(token,"/v1/accounts/"+id+"/candles",{symbol:s,timeframe:tf,from:iso(from),to:iso(to)})};
-    const r=await recoverWindow(read,symbol,"M5",slot,{deadline:Math.min(slot+40000,Date.now()+18000)});
-    maintenance={symbol,status:r.reason,attempts:r.attempts};
-    if(r.ok)maintenance.cache=await persistWindow(sql,symbol,"M5",r,Date.now());
-   }catch{maintenance={symbol,status:"HISTORY_MAINTENANCE_UNAVAILABLE"};}
-  }
-  report={status:results.some(x=>x.status==="M1_READY")?"LEARNING_ACTIVE":expectedWeekend(slot)||"DATA_BLOCKED",rows:results,maintenance,catalog_size:catalog.length,forex_catalog:listed,server:"MetaQuotes-Demo",execution_enabled:false,orders_sent:0};
+  const boundary=observedAt%86400000<5*MIN&&a.account.currency==="EUR"&&finite(a.account.equity)&&a.account.equity>0
+   ?{server:"MetaQuotes-Demo",currency:"EUR",equity:a.account.equity,observed_at:iso(observedAt),source:"PINNED_TICKERALL_ACCOUNT",execution_enabled:false}:null;
+  report={status:results.some(x=>x.status==="M1_READY")?"LEARNING_ACTIVE":expectedWeekend(slot)||"DATA_BLOCKED",
+   rows:results,boundary_equity:boundary,catalog_size:catalog.length,forex_catalog:listed,server:"MetaQuotes-Demo",
+   execution_enabled:false,orders_sent:0};
  }catch(e){report.reason=/^[A-Z_]{1,60}$/.test(e?.message)?e.message:"RESEARCH_FAILED";}
  await sql("UPDATE sentinel_stream.meta_m1_cycles SET status=$2,payload=$3::jsonb,finished_at=now() WHERE slot=$1",[slotIso,report.status,JSON.stringify(report)]);
  // Limit storage without touching other services' data.
