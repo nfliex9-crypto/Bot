@@ -60,6 +60,6 @@
       "sentinel-independent-trader-v1": false
     }
   },
-  "ignoreCommand": "if [ \"$VERCEL_GIT_COMMIT_REF\" = \"sentinel-nexus-secure-v1\" ] || [ \"$VERCEL_GIT_COMMIT_REF\" = \"sentinel-v11-realtime-learning\" ]; then exit 1; fi; if [ \"$VERCEL_GIT_COMMIT_REF\" = \"dev/sentinel-gateway-completion-20261206\" ] && [ -n \"$LSE_RESEARCH_DATABASE_URL\" ] && [ \"$DATABASE_URL\" = \"$LSE_RESEARCH_DATABASE_URL\" ]; then exit 1; fi; exit 0",
+  "ignoreCommand": "bash scripts/vercel-ignore.sh",
   "installCommand": "npm ci --omit=dev --ignore-scripts --no-audit --no-fund"
 }
