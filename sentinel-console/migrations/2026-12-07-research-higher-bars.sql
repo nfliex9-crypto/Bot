@@ -16,6 +16,7 @@ CREATE TABLE sentinel_stream.meta_research_higher_cache(
 );
 REVOKE ALL ON sentinel_stream.meta_research_higher_cache FROM PUBLIC;
 GRANT SELECT,INSERT ON sentinel_stream.meta_research_higher_cache TO sentinel_stream_worker;
+REVOKE UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER ON sentinel_stream.meta_research_higher_cache FROM sentinel_stream_worker;
 
 CREATE OR REPLACE VIEW sentinel_stream.meta_higher_bars AS
  WITH incumbent AS (
