@@ -53,6 +53,9 @@ test("cash and complete trades are separate evidence and cannot backdate UTC equ
   {symbol:"XAUUSD",complete:true,profit:1,swap:null,commission:0}];
  const trades={...page(costs),trades:costs},cash={...page([]),operations:[]};
  const result=riskLedgerEvidence(trades,cash,{trades,cash});
+ const missingCoverage=riskLedgerEvidence({...trades,windowed:undefined},cash,{trades,cash});
+ assert.equal(missingCoverage.cost_ledgers.trades.complete_page,true);
+ assert.equal(missingCoverage.cost_window_qualified,false);
  assert.equal(result.today.qualified,true);
  assert.equal(result.boundary_equity_status,"DIRECT_BROKER_SNAPSHOT_REQUIRED");
  assert.deepEqual(result.cost_samples,[{symbol:"XAUUSD",complete_cost_samples:0},{symbol:"EURUSD",complete_cost_samples:1}]);
@@ -60,6 +63,7 @@ test("cash and complete trades are separate evidence and cannot backdate UTC equ
   const failed=riskLedgerEvidence(trades,malformed,{trades,cash:malformed});
   assert.equal(failed.today.qualified,false);
   assert.equal(failed.cost_window_qualified,false);
-  assert.equal(failed.today.cash_rows,null);
+  assert.equal(failed.today.cash.window_qualified,false);
+  assert.equal(failed.today.cash.returned_rows,0);
  }
 });

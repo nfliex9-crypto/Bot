@@ -61,37 +61,43 @@ async function marketEvidence(read,probe,symbol,at){
  const quote=quoteEvidence(symbol,proof?.ticks?.[symbol],rest,proof?.transport,Date.now());
  return {symbol,contract_verified:contractOK(spec?.spec,symbol),quote,candle_status:candle?.reason??"BROKER_RANGE_FAILED",closed_bars:candle?.bars?.length??0};
 }
-function qualifiedLedger(page,key){
- return Array.isArray(page?.[key])&&page.windowed===true&&page.hasMore===false&&page.nextCursor===null&&
+function ledgerPage(page,key){
+ const rows=Array.isArray(page?.[key])?page[key]:null;
+ const completePage=rows!==null&&page.hasMore===false&&page.nextCursor===null&&
   page.truncated!==true&&page.complete!==false&&(page.coverage==null||page.coverage==="complete")&&
-  (page.timeBasis==null||page.timeBasis==="utc")&&Number.isSafeInteger(page.count)&&page.count===page[key].length;
+  (page.timeBasis==null||page.timeBasis==="utc")&&Number.isSafeInteger(page.count)&&page.count===rows.length;
+ return {rows,completePage,windowQualified:completePage&&page.windowed===true};
 }
 export function riskLedgerEvidence(trades,cash,today){
- const tradeQualified=qualifiedLedger(trades,"trades"),cashQualified=qualifiedLedger(cash,"operations");
- const day=t=>({qualified:qualifiedLedger(t.trades,"trades")&&qualifiedLedger(t.cash,"operations"),
-  trade_rows:qualifiedLedger(t.trades,"trades")?t.trades.trades.length:null,
-  cash_rows:qualifiedLedger(t.cash,"operations")?t.cash.operations.length:null});
- const costsReady=tradeQualified&&cashQualified;
- const costs=costsReady?MARKETS.map(symbol=>{
-  const rows=trades.trades.filter(x=>x.symbol===symbol&&x.complete===true&&x.partial!==true&&
+ const tradePage=ledgerPage(trades,"trades"),cashPage=ledgerPage(cash,"operations");
+ const dayTrades=ledgerPage(today.trades,"trades"),dayCash=ledgerPage(today.cash,"operations");
+ const view=p=>({returned_rows:p.rows?.length??null,complete_page:p.completePage,window_qualified:p.windowQualified});
+ const costs=tradePage.completePage?MARKETS.map(symbol=>{
+  const rows=tradePage.rows.filter(x=>x.symbol===symbol&&x.complete===true&&x.partial!==true&&
     [x.profit,x.swap,x.commission].every(Number.isFinite));
   return {symbol,complete_cost_samples:rows.length};
  }):[];
- return {today:day(today),cost_window_qualified:costsReady,cost_samples:costs,
+ return {today:{qualified:dayTrades.windowQualified&&dayCash.windowQualified,trades:view(dayTrades),cash:view(dayCash)},
+  cost_window_qualified:tradePage.windowQualified&&cashPage.windowQualified,
+  cost_ledgers:{trades:view(tradePage),cash:view(cashPage)},cost_samples:costs,
   boundary_equity_status:"DIRECT_BROKER_SNAPSHOT_REQUIRED"};
 }
 async function inspectActivationEvidence(read,token,id,now){
  const utcStart=Math.floor(now/86400000)*86400000,from=utcStart-30*86400000;
  const call=(op,...args)=>settled(op(...args));
- const [trades,cash,todayTrades,todayCash,specs,stream,rest]=await Promise.all([
+ // The REST quote primes this exact symbol before its dedicated broker-clock subscription.
+ const eurusd=(async()=>{
+  const rest=await call(read.quote,"EURUSD");
+  return {rest,stream:await settled(streamProbeV2(token,id,["EURUSD"],{budgetMs:8000}))};
+ })();
+ const [trades,cash,todayTrades,todayCash,specs,{stream,rest}]=await Promise.all([
   call(read.historyRange,from,now),call(read.balanceOperations,from,now),
   call(read.historyRange,utcStart,now),call(read.balanceOperations,utcStart,now),
-  Promise.all(MARKETS.map(s=>call(read.spec,s))),settled(streamProbeV2(token,id,["EURUSD"],{budgetMs:8000})),
-  call(read.quote,"EURUSD")
+  Promise.all(MARKETS.map(s=>call(read.spec,s))),eurusd
  ]);
  const symbol="EURUSD",quote=quoteEvidence(symbol,stream?.ticks?.[symbol],rest,stream?.transport,Date.now());
  const counts=stream?.counts?.[symbol];
- const sessionFields=["tradingSessions","tradeSessions","sessionCalendar","tradingHours","calendar"];
+ const sessionFields=["sessions","tradingSessions","tradeSessions","sessionCalendar","tradingHours","tradeHours","marketHours","calendar"];
  return {status:"BROKER_REQUIREMENTS_OBSERVED",orders_sent:0,
   activation_evidence:{
    sessions:MARKETS.map((s,i)=>({symbol:s,contract_available:!!specs[i]?.spec,
