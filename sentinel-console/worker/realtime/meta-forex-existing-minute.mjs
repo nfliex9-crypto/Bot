@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import {CONFIG,expectedWeekend,inspectPage,cacheRows} from "./phase-a-history.mjs";
 import stream from "./broker-ticks.cjs";
+import { archiveStorage, collectMinute, SAMPLE_NAME } from "./meta-minute-archive.mjs";
 const MIN=60000, NAME="sentinel-learning-minute", clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const priority=["XAUUSD","EURUSD"], rotating=["GBPUSD","AUDUSD","USDCAD","USDCHF","USDJPY","EURGBP","XAGUSD","NAS100","US500","US30","GER40"];
 const iso=t=>new Date(t).toISOString();
@@ -82,6 +83,23 @@ async function broker(token,path,params){
  const r=await fetch(u,{method:"GET",headers:{Authorization:"Bearer "+token,Accept:"application/json"},redirect:"error",cache:"no-store",signal:AbortSignal.timeout(8000)});
  if(r.status===429)throw Error("RATE_LIMITED");if(!r.ok)throw Error("BROKER_READ_FAILED");
  return r.json();
+}
+
+async function sample(slot){
+ const id=process.env.SENTINEL_SAMPLE_ACCOUNT_ID;
+ if(!/^[A-Za-z0-9_-]{3,128}$/.test(id??""))throw Error("PINNED_DEMO_REQUIRED");
+ const token=decrypt(process.env.SENTINEL_SAMPLE_PROVIDER_CIPHER),path="/v1/accounts/"+id;
+ const storage=archiveStorage();
+ return collectMinute({slot,storage,normalize,learn,
+  async readAccount(){
+   const a=await broker(token,path);
+   return {verified:a?.id===id&&a.broker==="mt5"&&a.isDemo===true&&a.status==="online"&&
+     a.server==="MetaQuotes-Demo"&&a.account?.accountType==="demo",at:Date.now(),
+    currency:a.account?.currency,equity:a.account?.equity};
+  },
+  readBars:s=>broker(token,path+"/candles",{symbol:s,timeframe:"M1",from:iso(slot-8*MIN),to:iso(slot-1)}),
+  readQuotes:markets=>stream.streamProbeV2(token,id,markets,{budgetMs:3500})
+ });
 }
 
 export function contractAudit(spec,quote,currency){
@@ -199,7 +217,8 @@ export default {async fetch(req){
  if(req.method!=="POST"||!marker)return new Response("Not authorized",{status:401});
  let body;try{body=await req.json()}catch(_){return new Response("Bad request",{status:400})}
  const slot=Date.parse(body?.data?.scheduled_at);
- if(body?.version!==1||body?.invocation_id!==marker||body?.trigger?.name!==NAME||body?.trigger?.type!=="schedule"||!Number.isSafeInteger(slot)||slot%MIN||Date.now()-slot<0||Date.now()-slot>45000)return new Response("Not authorized",{status:401});
- try{const r=await run(slot);console.log(JSON.stringify({event:"SENTINEL_META_M1_LEARNING",slot:iso(slot),...r}));return Response.json(r)}
+ const sampling=new URL(req.url).pathname==="/sample";
+ if(body?.version!==1||body?.invocation_id!==marker||body?.trigger?.name!==(sampling?SAMPLE_NAME:NAME)||body?.trigger?.type!=="schedule"||!Number.isSafeInteger(slot)||slot%MIN||Date.now()-slot<0||Date.now()-slot>45000)return new Response("Not authorized",{status:401});
+ try{const r=await (sampling?sample(slot):run(slot));console.log(JSON.stringify({event:sampling?"SENTINEL_META_M1_ARCHIVE":"SENTINEL_META_M1_LEARNING",slot:iso(slot),...r}));return Response.json(r)}
  catch(_){console.log(JSON.stringify({event:"SENTINEL_META_M1_LEARNING_ERROR",execution_enabled:false}));return Response.json({status:"ERROR",execution_enabled:false},{status:503})}
 }};

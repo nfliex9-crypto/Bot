@@ -2,6 +2,7 @@
 #property script_show_inputs
 
 input string ExpectedAccountLast4 = "";
+input bool CaptureMinimumVolumeMargin = false;
 
 void OnStart()
 {
@@ -45,6 +46,24 @@ void OnStart()
       {
          FileWrite(handle, "terminal_tick", server, ExpectedAccountLast4, symbol,
                    tick.time_msc, DoubleToString(tick.bid, 8), DoubleToString(tick.ask, 8), "", "");
+         if(CaptureMinimumVolumeMargin)
+         {
+            const double volume = SymbolInfoDouble(symbol, SYMBOL_VOLUME_MIN);
+            const double step = SymbolInfoDouble(symbol, SYMBOL_VOLUME_STEP);
+            const double freeMargin = AccountInfoDouble(ACCOUNT_MARGIN_FREE);
+            if(volume > 0 && step > 0 && freeMargin >= 0)
+            {
+               double required;
+               if(OrderCalcMargin(ORDER_TYPE_BUY, symbol, volume, tick.ask, required) && required > 0)
+                  FileWrite(handle, "native_margin_buy", server, ExpectedAccountLast4, symbol,
+                            (long)TimeGMT(), DoubleToString(volume, 8), DoubleToString(tick.ask, 8),
+                            DoubleToString(required, 8), DoubleToString(freeMargin, 8));
+               if(OrderCalcMargin(ORDER_TYPE_SELL, symbol, volume, tick.bid, required) && required > 0)
+                  FileWrite(handle, "native_margin_sell", server, ExpectedAccountLast4, symbol,
+                            (long)TimeGMT(), DoubleToString(volume, 8), DoubleToString(tick.bid, 8),
+                            DoubleToString(required, 8), DoubleToString(freeMargin, 8));
+            }
+         }
       }
 
       for(int day = 0; day < 7; ++day)
