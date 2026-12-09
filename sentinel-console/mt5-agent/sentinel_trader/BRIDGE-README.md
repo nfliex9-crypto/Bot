@@ -29,7 +29,7 @@
 
 ## Brain/Order Book research integration (V2, development only)
 
-The independent trader's default policy is now `verified_only`: **no DEMO submission without an explicit, reviewed Sentinel research candidate**. A separate `demo_trial` opt-in exists for an operator who knowingly wants an unvalidated *DEMO-only* forward experiment. This does not mean a winning strategy was found. The trader does not issue real-account orders.
+The independent trader's default policy is now `verified_only`: **no DEMO submission without an explicit, reviewed Sentinel research candidate**. For forward experiments, set `strategy_policy` to `demo_trial` and `mode` to `demo_execution`. The same `SENTINEL_ENABLE_DEMO_TRADING` activation used by the runner authorizes the trial; a second environment flag is no longer required. The exact account binding and native preflight remain in force. This does not mean a winning strategy was found. The trader does not issue real-account orders.
 
 `orderbook_mode=observe` records real MT5 broker DOM if available; `confirm` optionally demands 5 consistent snapshots spanning at least 20 seconds, but **does not create entries**. MT5 CFD depth does not equal centralized exchange liquidity. Research decisions are journaled locally in SQLite and may be viewed in the Sentinel dashboard after a future separately verified telemetry deployment.
 
