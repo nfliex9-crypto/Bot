@@ -17,10 +17,9 @@ from typing import Any
 from .config import Settings
 from .journal import Journal
 from .strategy import Signal, decide
-from .brain_gate import approval
+from .brain_gate import approval, ACTIVATION
 from .orderflow import BookObserver, BookInsight
 
-ACTIVATION = "YES_I_AUTHORIZE_SENTINEL_DEMO_ONLY"
 
 
 def floor_volume(requested: float, minimum: float, maximum: float, step: float) -> float:

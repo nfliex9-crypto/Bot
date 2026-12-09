@@ -35,13 +35,12 @@ class Integration(unittest.TestCase):
             self.assertEqual(x["status"],"BRAIN_EVIDENCE_NOT_APPROVED")
             self.assertEqual(x["brain_status"],"NO_APPROVED_SENTINEL_BRAIN_CANDIDATE")
             self.assertEqual(self.mt5.sent,[])
-    def test_second_consent_needed_for_explicit_unverified_demo_trial(self):
+    def test_one_activation_for_explicit_demo_trial(self):
         t=self.make(mode="demo_execution",strategy_policy="demo_trial",orderbook_mode="off")
-        with patch.dict("os.environ",{"SENTINEL_ENABLE_DEMO_TRADING":ACTIVATION},clear=True):
-            self.assertEqual(t.step("EURUSD")["status"],"BRAIN_EVIDENCE_NOT_APPROVED")
+        with patch.dict("os.environ",{},clear=True):
+            self.assertEqual(t.step("EURUSD")["status"],"RESEARCH_SIGNAL")
             self.assertEqual(self.mt5.sent,[])
-        with patch.dict("os.environ",{"SENTINEL_ENABLE_DEMO_TRADING":ACTIVATION,
-                                      "SENTINEL_UNVERIFIED_DEMO_TRIAL":TRIAL_FLAG},clear=True):
+        with patch.dict("os.environ",{"SENTINEL_ENABLE_DEMO_TRADING":ACTIVATION},clear=True):
             self.assertEqual(t.step("EURUSD")["status"],"BROKER_ACK_AWAITING_RECONCILIATION")
             self.assertEqual(len(self.mt5.sent),1)
     def test_dom_confirmation_blocks_on_missing_broker_book(self):

@@ -1,0 +1,29 @@
+name: Native MT5 execution review
+on:
+  pull_request:
+    branches:
+      - dev/sentinel-native-mt5-mcp-20261208
+    paths:
+      - 'sentinel-console/mt5-agent/sentinel_trader/**'
+      - 'sentinel-bridge/**'
+      - '.github/workflows/native-execution-skills-review.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Native mock tests (no terminal or credentials)
+        working-directory: sentinel-console/mt5-agent
+        run: python -m unittest discover -s sentinel_trader/tests -p 'test_*.py' -v
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Bridge telemetry contract
+        working-directory: sentinel-bridge
+        run: node --test tests/trader-status.test.cjs
