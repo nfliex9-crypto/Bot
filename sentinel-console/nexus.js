@@ -129,7 +129,7 @@ function renderResearchOperations(){
  if(!ops)return;
  const cycles=[["Broker data and learning",ops.learning],["Strategy laboratory",ops.lab],["Independent daily references",ops.references]];
  evidenceTable(p,"Scheduled workers",["Worker","Latest UTC slot","Completed UTC","Status","Reason"],
-  cycles.map(([name,c])=>[name,date(c?.slot),date(c?.at),short(c?.status||"Unavailable"),short(c?.reason)]));
+  cycles.map(([name,c])=>[name,date(c?.slot),date(c?.at),c?.stale?"STALE — "+short(c.status||"Unavailable"):short(c?.status||"Unavailable"),short(c?.reason)]));
  evidenceTable(p,"Independent market references",["Source","Data date","Status","Reason"],
   list(ops.providers).map(x=>[short(x.provider),x.date,short(x.status),short(x.reason)]));
  evidenceTable(p,"Broker quote monitoring",["Market","Audit UTC","Quote UTC","Clock verified","Spread (bps)","Stream"],

@@ -39,6 +39,12 @@ async function researchView(sql){
  sql`SELECT symbol,count(*)::int AS matched,count(*) FILTER(WHERE within_tolerance)::int AS within,max(max_bps) AS max_bps,max(observed_at) AS latest FROM sentinel_stream.meta_m5_parity WHERE minute>now()-interval '7 days' GROUP BY symbol`
  ]);return labView(cycle[0],states,summary[0],parity);}catch(_){return null;}
 }
+function researchCycle(x,maxAgeMs,now=Date.now()){
+ if(!x)return null;
+ const at=stamp(x.finished_at),time=Date.parse(at);
+ return {slot:stamp(x.slot),at,status:code(x.status),reason:code(x.payload?.reason),
+  stale:!at||time>now||now-time>maxAgeMs};
+}
 async function researchOperations(sql){
  const [learning,lab,daily,markets]=await Promise.allSettled([
   sql`SELECT slot,status,finished_at,payload FROM sentinel_stream.meta_m1_cycles ORDER BY slot DESC LIMIT 1`,
@@ -47,10 +53,9 @@ async function researchOperations(sql){
   sql`SELECT DISTINCT ON (symbol) symbol,observed_at,payload FROM sentinel_stream.meta_contract_audit
    WHERE symbol IN ('XAUUSD','EURUSD') ORDER BY symbol,observed_at DESC`
  ]).then(results=>results.map(x=>x.status==="fulfilled"?x.value:[]));
- const cycle=x=>x?{slot:stamp(x.slot),at:stamp(x.finished_at),status:code(x.status),reason:code(x.payload?.reason)}:null;
  const rows=Array.isArray(daily[0]?.payload?.sources)?daily[0].payload.sources:[];
  const boundary=learning[0]?.payload?.boundary_equity;
- return {execution_enabled:false,learning:cycle(learning[0]),lab:cycle(lab[0]),references:cycle(daily[0]),
+ return {execution_enabled:false,learning:researchCycle(learning[0],35*60000),lab:researchCycle(lab[0],35*60000),references:researchCycle(daily[0],72*3600000),
   utc_equity_observation:boundary?.source==="PINNED_TICKERALL_ACCOUNT"?{
    at:stamp(boundary.observed_at),currency:clean(boundary.currency,4),equity:num(boundary.equity)}:null,
   providers:rows.filter(x=>["ECB","BANK_OF_CANADA"].includes(x.provider)).map(x=>({
@@ -205,4 +210,4 @@ async function handler(req,res){
   journal:journal.map(x=>({at:stamp(x.event_at),symbol:clean(x.symbol,24),strategy:clean(x.strategy,100),status:code(x.status),mode:code(x.mode),source:code(x.source)})),as_of:new Date().toISOString(),trader_at:stamp(a[0].observed_at),shadow_at:stamp(s?.observed_at),shadow_status:clean(s?.status),scope:"DEMO_READ_ONLY",execution_enabled:false,candidates:rows.map(candidate),counts:counts.map(x=>({status:clean(x.status,64),n:num(x.n)})),truncated:counts.reduce((sum,x)=>sum+Number(x.n),0)>rows.length,radar:r,market_memory:pooled.markets.map(m=>({...m,observed_at:seen.get(m.symbol)?.observed_at||null})),reconciliation:evidence,lifecycle,v11,smart_market:smart,versions:{target:"V11",native:"V11_OFFLINE_TESTED",cloud_lifecycle:v11?"V11_SHADOW_EVIDENCE":"PENDING_V11_SHADOW_CYCLE",execution:"GATEWAY_V2_DRY_RUN_ONLY",interface:"NEXUS"},quotes:quoteRows,cache:obs[0]?.market_cache?{status:clean(obs[0].market_cache.status,60),received:num(obs[0].market_cache.received),inserted:num(obs[0].market_cache.inserted)}:null,papers:papers.map(x=>({title:clean(x.title,240),topic:clean(x.topic,60),year:num(x.published_year),doi:/^10\.\d{4,9}\/[A-Za-z0-9._;()/:+-]{3,190}$/i.test(x.doi||"")?x.doi:null,at:stamp(x.last_seen_at)})),learnings:learn.map(x=>({symbol:clean(x.symbol,24),tf:clean(x.timeframe,8),bars:num(x.candle_count),reward:num(x.reward_points),at:stamp(x.generated_at)})),chart:{symbol,tf,source:chartSource,bars:data}});
  }catch(_){return send(res,503,{ok:false,error:"NEXUS_DATA_UNAVAILABLE"})}
 }
-module.exports=handler;module.exports._test={allowed,candidate,radar,num,clean,labView,demoContext,metaSnapshot,intelligenceView,loadGateway,loadBroker};
+module.exports=handler;module.exports._test={allowed,candidate,radar,num,clean,labView,demoContext,metaSnapshot,intelligenceView,loadGateway,loadBroker,researchCycle};

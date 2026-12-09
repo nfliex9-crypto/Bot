@@ -1,6 +1,15 @@
 "use strict";
 const test=require("node:test"),assert=require("node:assert/strict");
 const {allowed,candidate,radar,num,clean}=require("../api/nexus")._test;
+test("worker status marks stale and future observations without hiding their last result",()=>{
+ const {researchCycle}=require("../api/nexus")._test,now=Date.parse("2026-12-09T06:00:00Z"),limit=35*60000;
+ const cycle={slot:"2026-12-08T14:00:00Z",finished_at:"2026-12-08T14:01:00Z",status:"LEARNING_ACTIVE"};
+ assert.equal(researchCycle(cycle,limit,now).stale,true);
+ assert.equal(researchCycle(cycle,limit,now).status,"LEARNING_ACTIVE");
+ assert.equal(researchCycle({...cycle,finished_at:new Date(now-60000).toISOString()},limit,now).stale,false);
+ assert.equal(researchCycle({...cycle,finished_at:new Date(now+1000).toISOString()},limit,now).stale,true);
+ assert.equal(researchCycle({...cycle,finished_at:null},limit,now).stale,true);
+});
 test("GET and private SSO required",()=>{const req={method:"GET",headers:{host:"sentinel-mt5-console.vercel.app"}},env={SENTINEL_VERCEL_SSO:"enabled"};assert.equal(allowed(req,env),true);assert.equal(allowed(req,{}),false);assert.equal(allowed({...req,method:"POST"},env),false);assert.equal(allowed({...req,headers:{host:"evil.example"}},env),false);assert.equal(allowed({...req,headers:{...req.headers,"sec-fetch-site":"cross-site"}},env),false)});
 test("numeric unknowns remain unknown",()=>{assert.equal(num(null),null);assert.equal(num(""),null);assert.equal(num("NaN"),null);assert.equal(num("0"),0)});
 test("candidate exports only whitelisted fields, never enables orders",()=>{const r=candidate({candidate_id:"x",spec:{fast:20,secret:"credential"},metrics:{validation:{trades:12,expectancy_r:0.2}},execution_enabled:true});assert.deepEqual(r.spec,{fast:20});assert.equal(r.validation.trades,12);assert.equal(r.holdout.trades,null);assert.equal(r.execution_enabled,false);assert.equal(r.secret,undefined)});
