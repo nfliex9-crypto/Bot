@@ -12,7 +12,7 @@ import json
 import os
 import unittest
 
-from sentinel_trader.brain_gate import approval, TRIAL_FLAG, SOURCE
+from sentinel_trader.brain_gate import approval, ACTIVATION, SOURCE
 from sentinel_trader.strategy import Signal
 from test_trader import settings
 
@@ -73,13 +73,14 @@ class PolicyTests(unittest.TestCase):
         self.assertFalse(approval(self.settings,s,NOW.timestamp()).allowed)
         s=Signal("EURUSD","donchian_breakout",1,0,1)
         self.assertFalse(approval(self.settings,s,NOW.timestamp()).allowed)
-    def test_trial_requires_second_explicit_local_flag(self):
-        cfg=replace(self.settings,strategy_policy="demo_trial")
+    def test_trial_uses_one_activation_in_demo_execution_only(self):
+        cfg=replace(self.settings,mode="demo_execution",strategy_policy="demo_trial")
         with patch.dict(os.environ,{},clear=True):
             self.assertFalse(approval(cfg,SIG,NOW.timestamp()).allowed)
-        with patch.dict(os.environ,{"SENTINEL_UNVERIFIED_DEMO_TRIAL":TRIAL_FLAG}):
+        with patch.dict(os.environ,{"SENTINEL_ENABLE_DEMO_TRADING":ACTIVATION},clear=True):
             result=approval(cfg,SIG,NOW.timestamp())
             self.assertTrue(result.allowed)
             self.assertEqual(result.evidence,"NOT_VALIDATED_EDGE")
+            self.assertFalse(approval(replace(cfg,mode="research"),SIG,NOW.timestamp()).allowed)
 
 if __name__=="__main__":unittest.main()
