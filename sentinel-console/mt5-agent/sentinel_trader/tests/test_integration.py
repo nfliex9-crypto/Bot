@@ -41,8 +41,8 @@ class Integration(unittest.TestCase):
             self.assertEqual(t.step("EURUSD")["status"],"RESEARCH_SIGNAL")
             self.assertEqual(self.mt5.sent,[])
         with patch.dict("os.environ",{"SENTINEL_ENABLE_DEMO_TRADING":ACTIVATION},clear=True):
-            self.assertEqual(t.step("EURUSD")["status"],"BROKER_ACK_AWAITING_RECONCILIATION")
-            self.assertEqual(len(self.mt5.sent),1)
+            self.assertEqual(t.step("EURUSD")["status"],"NATIVE_RISK_EVIDENCE_UNAVAILABLE")
+            self.assertEqual(len(self.mt5.sent),0)
     def test_dom_confirmation_blocks_on_missing_broker_book(self):
         t=self.make(mode="demo_execution",strategy_policy="demo_trial",orderbook_mode="confirm")
         with patch.dict("os.environ",{"SENTINEL_ENABLE_DEMO_TRADING":ACTIVATION,

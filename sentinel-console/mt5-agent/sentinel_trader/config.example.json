@@ -13,7 +13,7 @@
   ],
   "magic": 82618011,
   "risk_per_trade_pct": 0.25,
-  "max_daily_drawdown_pct": 1.5,
+  "max_daily_drawdown_pct": 1.0,
   "max_positions": 2,
   "max_lots": 0.2,
   "max_spread_bps": 8.0,

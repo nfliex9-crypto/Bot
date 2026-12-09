@@ -59,7 +59,7 @@ class Settings:
         if len(self.symbols) < 1 or len(self.symbols)>8 or len(set(self.symbols))!=len(self.symbols) or any(
             not (2<=len(s)<=24 and all(c.isalnum() or c in "._#-" for c in s)) for s in self.symbols):
             raise ValueError("INVALID_SYMBOLS")
-        if not (0 < self.risk_per_trade_pct <= 0.5 and 0 < self.max_daily_drawdown_pct <= 2.0):
+        if not (0 < self.risk_per_trade_pct <= 0.25 and 0 < self.max_daily_drawdown_pct <= 1.0):
             raise ValueError("INVALID_RISK_LIMITS")
         if not (1<=self.max_positions<=3 and 0<self.max_lots<=1.0 and 0<self.max_spread_bps<=30):
             raise ValueError("INVALID_PORTFOLIO_LIMITS")

@@ -90,6 +90,11 @@ class Trader:
         return (self.cfg.mode=="demo_execution" and
                 os.environ.get("SENTINEL_ENABLE_DEMO_TRADING")==ACTIVATION)
 
+    def risk_evidence_ready(self) -> bool:
+        # Native execution has no verified UTC opening equity, account-wide
+        # daily-entry fence, peak-equity guard or measured broker cost policy.
+        return False
+
     def observe(self, symbol: str) -> Signal | None:
         if not self.mt5.symbol_select(symbol,True):
             return None
@@ -249,6 +254,9 @@ class Trader:
             return finish()
         if self.cfg.orderbook_mode=="confirm" and book.persistent_side != signal.side:
             result["status"]="BROKER_DOM_CONFIRMATION_MISSING"
+            return finish()
+        if not self.risk_evidence_ready():
+            result["status"]="NATIVE_RISK_EVIDENCE_UNAVAILABLE"
             return finish()
         if (not getattr(terminal,"trade_allowed",False) or not getattr(current,"trade_allowed",False)):
             result["status"]="MT5_TRADING_DISABLED"

@@ -20,7 +20,7 @@ from sentinel_trader.brain_gate import TRIAL_FLAG
 def settings(folder,**overrides):
     d=dict(mode="research",allowed_login=22224444,allowed_server="Sentinel-Trade-Demo",
       blocked_logins=(563722,),symbols=("EURUSD",),magic=82618011,
-      risk_per_trade_pct=.25,max_daily_drawdown_pct=1.5,max_positions=2,
+      risk_per_trade_pct=.25,max_daily_drawdown_pct=1.0,max_positions=2,
       max_lots=.2,max_spread_bps=8.,max_tick_age_seconds=15,deviation_points=15,
       poll_seconds=20,journal_path=str(Path(folder)/"trades.db"),status_path=str(Path(folder)/"status.json"))
     return Settings(**{**d,**overrides})
@@ -86,6 +86,12 @@ class Tests(unittest.TestCase):
         self.mt5.account.login=22224444;self.mt5.account.trade_mode=2
         with self.assertRaisesRegex(RuntimeError,"SEPARATE_VERIFIED"):
             self.build()
+    def test_config_preserves_approved_risk_ceilings(self):
+        settings(self.tmp.name,risk_per_trade_pct=.25,max_daily_drawdown_pct=1.0).validate()
+        with self.assertRaisesRegex(ValueError,"INVALID_RISK_LIMITS"):
+            settings(self.tmp.name,risk_per_trade_pct=.251).validate()
+        with self.assertRaisesRegex(ValueError,"INVALID_RISK_LIMITS"):
+            settings(self.tmp.name,max_daily_drawdown_pct=1.01).validate()
     def test_research_mode_never_calls_order_send_even_with_signal(self):
         t=self.build()
         state=t.step("EURUSD")
@@ -107,6 +113,7 @@ class Tests(unittest.TestCase):
         os.environ["SENTINEL_UNVERIFIED_DEMO_TRIAL"]=TRIAL_FLAG
         try:
             t=self.build(mode="demo_execution",strategy_policy="demo_trial")
+            t.risk_evidence_ready=lambda:True  # Exercise the mocked broker path only.
             first=t.step("EURUSD")
             self.assertEqual(first["status"],"BROKER_ACK_AWAITING_RECONCILIATION")
             self.assertEqual(len(self.mt5.sent),1)
@@ -134,6 +141,7 @@ class Tests(unittest.TestCase):
         try:
             self.mt5.response=None
             t=self.build(mode="demo_execution",strategy_policy="demo_trial")
+            t.risk_evidence_ready=lambda:True  # Exercise the mocked broker path only.
             self.assertEqual(t.step("EURUSD")["status"],"BROKER_OUTCOME_UNKNOWN")
             self.assertEqual(len(self.mt5.sent),1)
             new=Trader(t.cfg,self.mt5,self.journal,clock=lambda:self.now)
@@ -221,7 +229,7 @@ class StrategyAndResilience(unittest.TestCase):
             p=Path(folder)/"config.json"
             from sentinel_trader.config import Settings as Config
             p.write_text(json.dumps(dict(mode="research",allowed_login=0,allowed_server="",symbols=["EURUSD"],
-                magic=82618011,risk_per_trade_pct=.25,max_daily_drawdown_pct=1.5,max_positions=2,
+                magic=82618011,risk_per_trade_pct=.25,max_daily_drawdown_pct=1.0,max_positions=2,
                 max_lots=.2,max_spread_bps=8.,max_tick_age_seconds=15,deviation_points=15,
                 poll_seconds=20,journal_path="state/journal.db",status_path="state/status.json")))
             with self.assertRaisesRegex(ValueError,"EXCLUSIVE_SEPARATE"):
