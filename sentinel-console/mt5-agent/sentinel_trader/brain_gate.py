@@ -15,7 +15,8 @@ from pathlib import Path
 import re
 
 FAMILIES = frozenset(("trend_pullback", "donchian_breakout"))
-TRIAL_FLAG = "YES_UNVERIFIED_SENTINEL_DEMO_TRIAL"
+TRIAL_FLAG = "YES_UNVERIFIED_SENTINEL_DEMO_TRIAL"  # Legacy constant for old callers.
+ACTIVATION = "YES_I_AUTHORIZE_SENTINEL_DEMO_ONLY"
 SOURCE = "SENTINEL_RESEARCH_APPROVAL_V1"
 ID_RE = re.compile(r"^[a-f0-9]{64}$")
 
@@ -41,7 +42,8 @@ def approval(settings, signal, now: float) -> Verdict:
     """Validate *matching* approved research instead of trusting an AI label."""
     mode = getattr(settings, "strategy_policy", "verified_only")
     if mode == "demo_trial":
-        if os.environ.get("SENTINEL_UNVERIFIED_DEMO_TRIAL") == TRIAL_FLAG:
+        if (getattr(settings, "mode", None) == "demo_execution" and
+            os.environ.get("SENTINEL_ENABLE_DEMO_TRADING") == ACTIVATION):
             return Verdict(True, "LOCAL_UNVERIFIED_DEMO_TRIAL", "NOT_VALIDATED_EDGE")
         return Verdict(False, "DEMO_TRIAL_NOT_LOCALLY_AUTHORIZED")
     if mode != "verified_only":
